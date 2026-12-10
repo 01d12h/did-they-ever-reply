@@ -263,9 +263,6 @@ export default function Phone() {
     if (mySignal) lines.push({ kind: 'me', day: mySignal.day, text: `${SIGNAL_LABEL[mySignal.kind]} · Day ${mySignal.day}` })
     lines.sort((a, b) => a.day - b.day)
   }
-  const botHeard = sim
-    ? sim.candidates.filter((c) => !c.isUser && ((c.stageReached >= 1 && day >= STAGES[1].day) || (c.outcome === 'rejected' && c.outDay <= day))).length
-    : 0
   async function sendSignal(kind: SignalKind) {
     const d = Math.min(day, 45)
     setMySignal({ kind, day: d })
@@ -281,7 +278,7 @@ export default function Phone() {
             <Avatar label={job.company} tone="ink" />
             <div className="min-w-0 flex-1">
               <div className="font-semibold leading-tight">{job.title}</div>
-              <div className="font-mono text-[11px] text-muted"><span className="hidden sm:inline">{job.code} · </span>24 applied · {botHeard + signals.heardBack} heard back</div>
+              <div className="font-mono text-[11px] text-muted"><span className="hidden sm:inline">{job.code} · </span>24 applied · Day {day}</div>
             </div>
             <span className="font-mono text-sm">D{Math.min(day, 45)}</span>
           </div>
