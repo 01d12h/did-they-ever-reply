@@ -364,7 +364,8 @@ function TrackRoom({ job, onBack }: { job: Job; onBack: () => void }) {
     <div className="mt-6 flex flex-1 flex-col">
       <header className="flex items-start justify-between gap-3 border-b border-line pb-3">
         <div className="min-w-0">
-          <p className="truncate text-[16px] font-semibold">{job.company} · {job.title}</p>
+          <p className="truncate text-[16px] font-semibold">{job.company}</p>
+          <p className="truncate text-[14px]">{job.title}</p>
           <p className="font-mono text-[11px] text-muted">{users.length} {users.length === 1 ? 'person' : 'people'} · {heardBack} heard back</p>
         </div>
         <p className="shrink-0 font-display text-[40px] leading-none tracking-[-0.03em]">Day {n}</p>
