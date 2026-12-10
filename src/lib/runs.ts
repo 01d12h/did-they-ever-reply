@@ -56,7 +56,7 @@ export function runLine(r: RunRow) {
 // Latest runs + live inserts. Returns error text instead of silently showing an empty list.
 export function useRunFeed(limit = 8) {
   const [rows, setRows] = useState<RunRow[]>([])
-  const [error, setError] = useState<string | null>(supabaseReady ? null : 'Live feed offline (Supabase not configured)')
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!supabaseReady) return
@@ -72,7 +72,7 @@ export function useRunFeed(limit = 8) {
         else setRows(data as RunRow[])
       })
     const ch = supabase
-      .channel('solo_runs_feed')
+      .channel(`solo_runs_feed_${Math.random().toString(36).slice(2)}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'solo_runs' }, (p) => {
         setRows((prev) => [p.new as RunRow, ...prev].slice(0, limit)) // cut-ok: same limit as above
       })
@@ -85,5 +85,5 @@ export function useRunFeed(limit = 8) {
     }
   }, [limit])
 
-  return { rows, error }
+  return { rows, error, offline: !supabaseReady }
 }

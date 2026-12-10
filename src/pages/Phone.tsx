@@ -17,6 +17,16 @@ const REPLY_TEXT: Record<number, string> = {
   3: 'The team enjoyed meeting you. Next: a 2nd interview with the hiring manager.',
   4: "You're in our final round, {n}. One last conversation.",
 }
+// First run of a session: pick luck where the user gets ghosted early, so the replay (the app's point) is always reachable.
+function ghostSeed() {
+  for (let i = 0; i < 500; i++) {
+    const s = Math.floor(Math.random() * 1e9)
+    const u = simulate(s, 'x').user
+    if (u.outcome === 'ghosted' && u.stageReached <= 2) return s
+  }
+  return Math.floor(Math.random() * 1e9)
+}
+
 const REJECT_TEXT = 'Unfortunately, we have decided to move forward with other candidates. We wish you the best.'
 
 export default function Phone() {
@@ -24,7 +34,7 @@ export default function Phone() {
   const [draft, setDraft] = useState('')
   const [jobIdx, setJobIdx] = useState(() => Math.floor(Math.random() * JOBS.length))
   const job = JOBS[jobIdx]
-  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9))
+  const [seed, setSeed] = useState(ghostSeed)
   const [mode, setMode] = useState<Mode>('without')
   const [running, setRunning] = useState(false)
   const [day, setDay] = useState(-1)
@@ -40,6 +50,7 @@ export default function Phone() {
   const [coachLines, setCoachLines] = useState<Line[]>([])
   const feed = useRunFeed(6)
   const threadEnd = useRef<HTMLDivElement>(null)
+  const askedMoveOn = useRef(false)
 
   const sim: SimResult | null = useMemo(() => (name ? simulate(seed, name) : null), [seed, name])
 
@@ -76,7 +87,9 @@ export default function Phone() {
       } else if (silence === 14 && !followedUp) {
         addCoach(day, 'Two weeks of silence. A short follow-up is fair now.')
         setPause('followup')
-      } else if (silence === 21) {
+      } else if (silence === 21 || (day === STAGES[5].day + 1 && !askedMoveOn.current && silence >= 7)) {
+        askedMoveOn.current = true
+        if (silence < 21) addCoach(day, `Someone got the offer on Day ${STAGES[5].day}.`)
         const pct = stats?.ghostedPct
         addCoach(day, (n >= 5 && pct != null
           ? `${pct}% of people here never heard back from ${job.company}.`
@@ -131,6 +144,7 @@ export default function Phone() {
     setMovedOnDay(null)
     setFinished(false)
     setCoachLines([])
+    askedMoveOn.current = false
     setSaveError(null)
     setRunning(true)
     if (nextMode === 'with') fetchStats(job.company).then(({ stats }) => setStats(stats))
@@ -160,10 +174,19 @@ export default function Phone() {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Your first name"
-            className="min-w-0 flex-1 rounded-[4px] border border-ink bg-transparent px-3 py-3 text-base outline-none"
+            className="min-w-0 flex-1 rounded-[4px] border border-ink bg-transparent px-3 py-3.5 text-base outline-none"
           />
-          <button className="rounded-[4px] bg-accent px-5 font-medium text-white">Start</button>
+          <button className="rounded-[4px] bg-accent px-5 py-3.5 font-medium text-white">Start</button>
         </form>
+        <div className="mt-10 space-y-3 border-t border-line pt-6" aria-hidden>
+          <div className="flex flex-col items-end">
+            <div className="max-w-[80%] rounded-[4px] border border-ink px-3 py-2 text-[15px]">Applied: Product Designer, Lakeshore Robotics</div>
+            <div className="mt-1 font-mono text-[11px] text-muted">Delivered · Day 0</div>
+          </div>
+          <div className="h-16" />
+          <div className="text-center font-mono text-xs text-muted">Day 14 · no reply</div>
+          <div className="border-l-2 border-accent py-1 pl-3 text-[14px]"><span className="font-mono text-[11px] text-accent">COACH · DAY 14</span> Two weeks of silence. A short follow-up is fair now.</div>
+        </div>
         <Feed feed={feed} />
       </Shell>
     )
@@ -273,15 +296,15 @@ export default function Phone() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto flex min-h-screen max-w-md flex-col px-6 pb-10">{children}</main>
+  return <main className="mx-auto flex min-h-screen max-w-md flex-col md:max-w-2xl px-6 pb-10">{children}</main>
 }
 
 function Hero() {
   return (
     <div className="pt-12">
-      <h1 className="font-display text-[clamp(48px,14vw,72px)] leading-[0.92] tracking-[-0.03em]">Did they ever reply?</h1>
+      <h1 className="font-display text-[clamp(48px,14vw,72px)] leading-[0.92] md:text-[112px] md:leading-[0.9] tracking-[-0.03em]">Did they ever reply?</h1>
       <p className="mt-3 font-mono text-xs text-muted">a.k.a. left on read · 읽씹</p>
-      <p className="mt-6 text-[15px] leading-relaxed">
+      <p className="mt-6 text-[15px] leading-relaxed md:max-w-xl md:text-lg">
         Most job applications end in silence. This app tells you when to follow up and when to move on, based on how fast each company
         actually replied to everyone here.
       </p>
@@ -369,8 +392,9 @@ function Feed({ feed }: { feed: ReturnType<typeof useRunFeed> }) {
   return (
     <section className="mt-auto pt-12">
       <div className="mb-2 font-mono text-[11px] text-muted">LIVE · everyone playing right now</div>
+      {feed.offline && <p className="font-mono text-[11px] text-muted">Live feed warming up.</p>}
       {feed.error && <p className="font-mono text-[11px] text-accent">{feed.error}</p>}
-      {!feed.error && feed.rows.length === 0 && <p className="font-mono text-[11px] text-muted">No runs yet. Be the first.</p>}
+      {!feed.offline && !feed.error && feed.rows.length === 0 && <p className="font-mono text-[11px] text-muted">No runs yet. Be the first.</p>}
       <ul>
         {feed.rows.map((r) => (
           <li key={r.id} className="flex items-center gap-2 border-t border-line py-2 text-[13px]">
