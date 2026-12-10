@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom'
 import { supabase, supabaseReady } from '../lib/supabase'
 import { JOBS, STAGES, simulate, type SimResult } from '../lib/sim'
 import { ensureSession, fetchStats, runLine, saveRun, useRunFeed, type Stats } from '../lib/runs'
+import Blob from '../components/Blob'
+import { PERSONAS, PERSONA_LINES, personaOf, speaker } from '../lib/characters'
 import { SIGNAL_LABEL, normalizePostingKey, postSignal, signalLine, useSignals, type SignalKind } from '../lib/signals'
 
 const MS_PER_DAY = 550
@@ -20,21 +22,12 @@ const REPLY_TEXT: Record<number, string> = {
   3: '@{n} team liked you. 2nd round?',
   4: '@{n} final round!',
 }
-const CHATTER: [number, string][] = [
-  [3, 'anyone heard back?'],
-  [12, 'still nothing here'],
-  [19, 'refreshing my inbox every hour 😅'],
-  [27, 'should we follow up??'],
-  [40, 'they reposted the job lol'],
-]
-
 // Group-chat lines from the other 23 applicants, all derived from the same seeded sim.
 function groupLines(sim: SimResult, upto: number): Line[] {
   const out: Line[] = []
   const ghosts = sim.candidates.filter((c) => !c.isUser && c.outcome === 'ghosted').map((c) => c.name)
-  CHATTER.forEach(([d, text], i) => {
-    if (d <= upto && ghosts.length) out.push({ kind: 'bot', day: d, who: ghosts[i % ghosts.length], text })
-  })
+  for (const [d, persona, text] of PERSONA_LINES)
+    if (d <= upto && ghosts.length) out.push({ kind: 'bot', day: d, who: speaker(persona, ghosts), text })
   for (let s = 1; s <= 4; s++) {
     const d = STAGES[s].day
     if (d > upto) break
@@ -217,7 +210,7 @@ export default function Phone() {
         <section className="mt-12 border-t border-ink pt-4" aria-hidden>
           <div className="mb-4 text-lg font-semibold">Without the app</div>
           <div className="space-y-3">
-            <Bubble line={{ kind: 'bot', day: 3, who: 'jay', text: 'anyone heard back?' }} />
+            <Bubble line={{ kind: 'bot', day: 3, who: speaker('optimist', ['mina', 'jay', 'priya', 'omar', 'lucas', 'hana', 'theo']), text: 'no news is good news!' }} />
             <Bubble line={{ kind: 'system', day: 9, text: '14 people left on read' }} />
             <Bubble line={{ kind: 'system', day: 11, text: 'Someone heard back · Day 11' }} />
           </div>
@@ -398,12 +391,12 @@ function Bubble({ line }: { line: Line }) {
   if (line.kind === 'system')
     return <div className="text-center"><span className="rounded-full bg-line/60 px-3 py-1 font-mono text-[11px] text-muted">{line.text}</span></div>
   const who = line.kind === 'them' ? 'Recruiter' : line.kind === 'coach' ? 'Coach' : (line.who ?? '')
-  const tone = line.kind === 'them' ? 'ink' : line.kind === 'coach' ? 'accent' : 'line'
+  const kind = line.kind === 'them' ? 'recruiter' : line.kind === 'coach' ? 'coach' : personaOf(who)
   return (
     <div className="flex gap-2">
-      <Avatar label={who} tone={tone} />
+      <Blob kind={kind} />
       <div className="min-w-0 flex-1">
-        <div className={`mb-0.5 text-[11px] ${line.kind === 'coach' ? 'text-accent' : 'text-muted'}`}>{who}</div>
+        <div className={`mb-0.5 text-[11px] ${line.kind === 'coach' ? 'text-accent' : 'text-muted'}`}>{who}{line.kind === 'bot' && <span className="opacity-70"> · {PERSONAS[personaOf(who)].tag}</span>}</div>
         <div className={`inline-block max-w-[85%] rounded-2xl rounded-tl-sm px-3 py-2 text-[15px] ${line.kind === 'coach' ? 'border border-accent' : 'bg-line/60'}`}>
           {line.text}
         </div>
