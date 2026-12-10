@@ -186,15 +186,21 @@ export default function Phone() {
 
   if (!name) {
     return (
-      <Page>
-        <section className="flex min-h-[calc(100svh-49px)] flex-col justify-center py-10">
-        <h1 className="font-display text-[clamp(40px,11.5vw,64px)] leading-[0.92] tracking-[-0.03em] md:text-[96px]">Your recruiter left you on read.</h1>
-        <div className="mt-10 flex flex-col items-end" aria-hidden>
-          <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-accent px-4 py-3 text-lg text-white md:text-xl">Hi! Any update on my application?</div>
+      <Page wide>
+        <section className="grid min-h-[calc(100svh-49px)] content-start gap-12 pt-8 pb-12 md:grid-cols-[1fr_380px] md:content-center md:items-center md:pt-6">
+        <div>
+        <h1 className="font-display text-[clamp(40px,11.5vw,64px)] leading-[0.92] tracking-[-0.03em] md:text-[80px]">Your recruiter left you on read.</h1>
+        <p className="mt-4 text-lg md:text-xl">See who else heard back. Know when to move on.</p>
+        <div className="mt-8 flex flex-col items-end" aria-hidden>
+          <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-accent px-4 py-3 text-lg text-white">Hi! Any update on my application?</div>
           <div className="mt-1 font-mono text-xs text-muted">Read · Day 24</div>
         </div>
+        <div className="mt-4" aria-hidden>
+          <CoachLine day={21} text="Day 21 · 3 others heard back. Time to move on?" />
+          <div className="mt-1 text-right font-mono text-sm font-semibold text-accent">24 days saved</div>
+        </div>
         <form
-          className="mt-10 flex gap-2"
+          className="mt-8 flex gap-2"
           onSubmit={(e) => {
             e.preventDefault()
             const v = draft.trim().slice(0, 24) // cut-ok: nickname column max 24
@@ -212,14 +218,19 @@ export default function Phone() {
           />
           <button className={btnPrimary}>Try it</button>
         </form>
-        <p className="mt-2 font-mono text-xs text-muted">30 seconds · 23 other applicants</p>
-        <div className="mt-4"><FacePicker value={face} onChange={setFace} /></div>
+        </div>
+        <div className="hidden md:block" aria-hidden>
+          <div className="rounded-[44px] border-[10px] border-ink bg-paper px-5 py-6">
+            <div className="space-y-4">
+              <Bubble line={{ kind: 'system', day: 9, text: '14 left on read' }} />
+              <Bubble line={{ kind: 'system', day: 21, text: '3 heard back · Day 21' }} />
+              <Bubble line={{ kind: 'me', day: 24, text: 'any update?' }} />
+              <Bubble line={{ kind: 'coach', day: 24, text: 'Move on.' }} />
+            </div>
+          </div>
+        </div>
         </section>
-        <section className="border-t border-ink pt-8" aria-hidden>
-          <CoachLine day={21} text="3 weeks of silence usually means no. Move on." />
-          <div className="mt-5"><Big><span className="text-accent">24 days</span> saved</Big></div>
-        </section>
-        <ol className="mt-12 space-y-3 border-t border-line pt-6 text-[15px]">
+        <ol className="space-y-3 border-t border-ink pt-6 text-[15px] md:max-w-2xl">
           <li><span className="font-mono text-accent">01</span> Apply with 23 others. 45 days in 30 seconds.</li>
           <li><span className="font-mono text-accent">02</span> Watch most of the chat get left on read.</li>
           <li><span className="font-mono text-accent">03</span> Replay with a coach: wait, follow up once, move on.</li>

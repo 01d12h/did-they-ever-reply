@@ -8,11 +8,11 @@ export const btnSecondary =
 
 export { TopNav }
 
-export default function Page({ children }: { children: React.ReactNode }) {
+export default function Page({ children, wide = false }: { children: React.ReactNode; wide?: boolean }) {
   return (
     <>
       <TopNav />
-      <main className="mx-auto flex min-h-[calc(100svh-49px)] w-full max-w-md flex-col px-6 pb-10 md:max-w-2xl">{children}</main>
+      <main className={`mx-auto flex min-h-[calc(100svh-49px)] w-full max-w-md flex-col px-6 pb-10 ${wide ? 'md:max-w-6xl md:px-10' : 'md:max-w-2xl'}`}>{children}</main>
     </>
   )
 }
