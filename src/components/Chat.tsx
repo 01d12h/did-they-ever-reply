@@ -1,5 +1,5 @@
 import Blob from './Blob'
-import { PERSONAS, personaOf } from '../lib/characters'
+import { PERSONAS, personaOf, type Persona } from '../lib/characters'
 
 // Group-chat pieces shared by the demo (/) and real tracking (/track).
 export type Line = { kind: 'me' | 'them' | 'system' | 'coach' | 'bot'; day: number; text: string; who?: string }
@@ -16,8 +16,9 @@ export function Avatar({ label, tone }: { label: string; tone: 'ink' | 'accent' 
 export function Bubble({ line }: { line: Line }) {
   if (line.kind === 'me')
     return (
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
         <div className="max-w-[78%] rounded-2xl rounded-br-sm bg-accent px-3 py-2 text-[15px] text-white">{line.text}</div>
+        <Blob kind={myFace()} />
       </div>
     )
   if (line.kind === 'system') return <SignalLine text={line.text} />
@@ -47,6 +48,35 @@ export function SignalLine({ text }: { text: string }) {
   return (
     <div className="text-center">
       <span className="rounded-full bg-line/60 px-3 py-1 font-mono text-[11px] text-muted">{text}</span>
+    </div>
+  )
+}
+
+// The player's chosen face, shared by the demo and /track.
+export function myFace(): Persona {
+  const f = localStorage.getItem('dtr_face') as Persona | null
+  return f && f in PERSONAS ? f : 'optimist'
+}
+
+export function FacePicker({ value, onChange, size = 40 }: { value: Persona; onChange: (p: Persona) => void; size?: number }) {
+  return (
+    <div className="flex gap-2" role="radiogroup" aria-label="Pick your face">
+      {(Object.keys(PERSONAS) as Persona[]).map((p) => (
+        <button
+          key={p}
+          type="button"
+          role="radio"
+          aria-checked={value === p}
+          aria-label={PERSONAS[p].tag}
+          onClick={() => {
+            localStorage.setItem('dtr_face', p)
+            onChange(p)
+          }}
+          className={`grid min-h-11 min-w-11 place-items-center rounded-full ${value === p ? 'ring-2 ring-ink' : ''}`}
+        >
+          <Blob kind={p} size={size} />
+        </button>
+      ))}
     </div>
   )
 }

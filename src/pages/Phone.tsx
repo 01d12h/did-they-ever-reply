@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import confetti from 'canvas-confetti'
 import { Link } from 'react-router-dom'
 import Page, { btnPrimary, btnSecondary } from '../components/Page'
-import { Avatar, Bubble, CoachLine, type Line } from '../components/Chat'
+import { Avatar, Bubble, CoachLine, FacePicker, myFace, type Line } from '../components/Chat'
 import { JOBS, STAGES, simulate, type SimResult } from '../lib/sim'
 import { ensureSession, fetchStats, runLine, saveRun, useRunFeed, type Stats } from '../lib/runs'
 import { PERSONA_LINES, speaker } from '../lib/characters'
@@ -53,6 +53,7 @@ const REJECT_TEXT = 'Thanks, but we went with someone else.'
 export default function Phone() {
   const [name, setName] = useState(() => localStorage.getItem('dtr_name') ?? '')
   const [draft, setDraft] = useState('')
+  const [face, setFace] = useState(myFace)
   const [jobIdx, setJobIdx] = useState(() => Math.floor(Math.random() * JOBS.length))
   const job = JOBS[jobIdx]
   const [seed, setSeed] = useState(ghostSeed)
@@ -212,6 +213,7 @@ export default function Phone() {
           <button className={btnPrimary}>Try it</button>
         </form>
         <p className="mt-2 font-mono text-xs text-muted">30 seconds · 23 other applicants</p>
+        <div className="mt-4"><FacePicker value={face} onChange={setFace} /></div>
         </section>
         <section className="border-t border-ink pt-8" aria-hidden>
           <CoachLine day={21} text="3 weeks of silence usually means no. Move on." />
@@ -278,7 +280,8 @@ export default function Phone() {
           <p className="mt-6 text-[15px]">
             <b>{job.title}</b> · {job.company}. You + 23 others. 30 seconds.
           </p>
-          <button onClick={() => start('without', false)} className="mt-6 w-full rounded-[4px] bg-accent py-4 text-lg font-medium text-white">
+          <div className="mt-6"><FacePicker value={face} onChange={setFace} size={32} /></div>
+          <button onClick={() => start('without', false)} className="mt-4 w-full rounded-[4px] bg-accent py-4 text-lg font-medium text-white">
             Send application
           </button>
           <button onClick={() => { localStorage.removeItem('dtr_name'); setName('') }} className="mt-3 self-start font-mono text-xs text-muted underline">
