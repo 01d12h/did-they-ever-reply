@@ -215,6 +215,7 @@ export default function Phone() {
           <button className="rounded-[4px] bg-accent px-5 py-3.5 font-medium text-white">Start</button>
         </form>
         <section className="mt-12 border-t border-ink pt-4" aria-hidden>
+          <div className="mb-4 text-lg font-semibold">Without the app</div>
           <div className="space-y-3">
             <Bubble line={{ kind: 'bot', day: 3, who: 'jay', text: 'anyone heard back?' }} />
             <Bubble line={{ kind: 'system', day: 9, text: '14 people left on read' }} />
@@ -223,12 +224,13 @@ export default function Phone() {
           <div className="mt-5"><Big>45 days. Nothing.</Big></div>
         </section>
         <section className="mt-12 border-t border-ink pt-4" aria-hidden>
+          <div className="mb-4 text-lg font-semibold text-accent">Same job, with the app</div>
           <div className="space-y-3">
             <Bubble line={{ kind: 'coach', day: 14, text: '2 weeks quiet. One follow-up is fair.' }} />
             <Bubble line={{ kind: 'coach', day: 21, text: "3 weeks quiet usually means no. Move on?" }} />
           </div>
-          <div className="mt-5"><Big><span className="text-accent">24 days</span> back</Big></div>
-          <p className="mt-2 font-mono text-xs text-muted">Without the app: 45 days of waiting.</p>
+          <div className="mt-5"><Big><span className="text-accent">24 days</span> saved</Big></div>
+          <p className="mt-2 font-mono text-xs text-muted">Moved on at Day 21 instead of waiting 45.</p>
         </section>
         <Feed feed={feed} />
         <RoomLink />
@@ -464,7 +466,7 @@ function Big({ children }: { children: React.ReactNode }) {
 function Feed({ feed }: { feed: ReturnType<typeof useRunFeed> }) {
   return (
     <section className="mt-auto pt-12">
-      <div className="mb-2 font-mono text-[11px] text-muted">LIVE</div>
+      <div className="mb-2 font-mono text-[11px] text-muted">JUST PLAYED</div>
       {feed.offline && <p className="font-mono text-[11px] text-muted">Live feed warming up.</p>}
       {feed.error && <p className="font-mono text-[11px] text-accent">{feed.error}</p>}
       {!feed.offline && !feed.error && feed.rows.length === 0 && <p className="font-mono text-[11px] text-muted">No runs yet. Be the first.</p>}

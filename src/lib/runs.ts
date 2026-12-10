@@ -44,10 +44,10 @@ export async function fetchStats(company: string): Promise<{ stats: Stats | null
 
 export function runLine(r: RunRow) {
   switch (r.outcome) {
-    case 'offer': return `${r.nickname} · got the offer`
-    case 'rejected': return `${r.nickname} · got a reply`
-    case 'ghosted': return `${r.nickname} · ghosted`
-    case 'moved_on': return `${r.nickname} · moved on Day ${r.end_day}`
+    case 'offer': return `${r.nickname} got the offer`
+    case 'rejected': return `${r.nickname} got a rejection`
+    case 'ghosted': return `${r.nickname} never heard back`
+    case 'moved_on': return `${r.nickname} moved on at Day ${r.end_day}`
   }
 }
 
