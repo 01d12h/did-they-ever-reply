@@ -359,7 +359,31 @@ export default function Phone() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto flex min-h-screen max-w-md flex-col px-6 pb-10 md:my-10 md:min-h-[880px] md:max-w-[430px] md:rounded-[44px] md:border-[10px] md:border-ink md:bg-paper">{children}</main>
+  return (
+    <div className="md:mx-auto md:flex md:max-w-6xl md:items-start md:justify-center md:gap-16 md:px-10">
+      <main className="mx-auto flex min-h-screen w-full max-w-md flex-col px-6 pb-10 md:mx-0 md:my-10 md:min-h-[880px] md:w-[430px] md:shrink-0 md:rounded-[44px] md:border-[10px] md:border-ink md:bg-paper">{children}</main>
+      <About />
+    </div>
+  )
+}
+
+function About() {
+  return (
+    <aside className="hidden md:sticky md:top-10 md:mt-10 md:block md:max-w-md">
+      <p className="font-mono text-xs text-muted">Did they ever reply? · a.k.a. 읽씹</p>
+      <h2 className="mt-4 font-display text-5xl leading-[0.95] tracking-[-0.03em]">You applied. They read it. Then nothing.</h2>
+      <ol className="mt-8 space-y-4 text-[17px]">
+        <li><span className="font-mono text-accent">01</span> Apply with 23 other applicants and watch 45 days of hiring in 30 seconds.</li>
+        <li><span className="font-mono text-accent">02</span> Most of the chat gets left on read. Nobody tells you.</li>
+        <li><span className="font-mono text-accent">03</span> Replay the same luck with a coach that knows when to wait, follow up once, or move on.</li>
+      </ol>
+      <p className="mt-8 border-t border-line pt-4 font-mono text-xs text-muted">Built on Supabase: anonymous Auth, Postgres, a reply-time view, Realtime.</p>
+      <div className="mt-6 flex gap-3">
+        <Link to="/screen" className="rounded-[4px] bg-ink px-4 py-3 text-sm font-semibold text-white">Open the big-screen view →</Link>
+        <Link to="/room" className="rounded-[4px] border border-ink px-4 py-3 text-sm font-semibold">Live round</Link>
+      </div>
+    </aside>
+  )
 }
 
 function Hero() {
