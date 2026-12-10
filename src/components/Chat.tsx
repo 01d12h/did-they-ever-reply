@@ -60,6 +60,8 @@ export function myFace(): Persona {
 
 export function FacePicker({ value, onChange, size = 40 }: { value: Persona; onChange: (p: Persona) => void; size?: number }) {
   return (
+    <div>
+    <p className="mb-1 font-mono text-[11px] text-muted">Pick your face · <span className="text-ink">{PERSONAS[value].tag}</span></p>
     <div className="flex gap-2" role="radiogroup" aria-label="Pick your face">
       {(Object.keys(PERSONAS) as Persona[]).map((p) => (
         <button
@@ -77,6 +79,7 @@ export function FacePicker({ value, onChange, size = 40 }: { value: Persona; onC
           <Blob kind={p} size={size} />
         </button>
       ))}
+    </div>
     </div>
   )
 }
