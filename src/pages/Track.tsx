@@ -21,7 +21,7 @@ function normName(s: string) {
     .replace(/\(.*?\)|\[.*?\]/g, ' ')
     .replace(/\s[-–—|·]\s.*$/, ' ')
     .replace(/[.,]/g, ' ')
-    .replace(/\b(inc|ltd|limited|corp|corporation|llc|co)\s*$/g, ' ')
+    .replace(/(\s*\b(inc|ltd|limited|corp|corporation|llc|co)\b)+\s*$/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
 }
