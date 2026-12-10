@@ -33,7 +33,7 @@ function roomKey(company: string, title: string) {
 
 const safeDecode = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
 const titleCase = (slug: string) =>
-  safeDecode(slug).replace(/[-_+]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b\w/g, (c) => c.toUpperCase())
+  safeDecode(slug).replace(/[-_+]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\b(Ii|Iii|Iv)\b/g, (r) => r.toUpperCase())
 
 const BOARDS = new Set(['indeed', 'glassdoor', 'ziprecruiter', 'linkedin', 'monster', 'workopolis', 'wellfound', 'simplyhired', 'google'])
 
