@@ -9,13 +9,39 @@ const burst = (big = false) =>
 
 type Mode = 'without' | 'with'
 type Pause = null | 'followup' | 'moveon'
-type Line = { kind: 'me' | 'them' | 'system' | 'coach'; day: number; text: string }
+type Line = { kind: 'me' | 'them' | 'system' | 'coach' | 'bot'; day: number; text: string; who?: string }
 
 const REPLY_TEXT: Record<number, string> = {
-  1: 'Hi {n}! Thanks for applying. Are you free for a quick call this week?',
-  2: "Great chatting, {n}. We'd like to invite you to a first interview.",
-  3: 'The team enjoyed meeting you. Next: a 2nd interview with the hiring manager.',
-  4: "You're in our final round, {n}. One last conversation.",
+  1: '@{n} free for a quick call?',
+  2: '@{n} first interview next week 👍',
+  3: '@{n} team liked you. 2nd round?',
+  4: '@{n} final round!',
+}
+const CHATTER: [number, string][] = [
+  [3, 'anyone heard back?'],
+  [12, 'still nothing here'],
+  [19, 'refreshing my inbox every hour 😅'],
+  [27, 'should we follow up??'],
+  [40, 'they reposted the job lol'],
+]
+
+// Group-chat lines from the other 23 applicants, all derived from the same seeded sim.
+function groupLines(sim: SimResult, upto: number): Line[] {
+  const out: Line[] = []
+  const ghosts = sim.candidates.filter((c) => !c.isUser && c.outcome === 'ghosted').map((c) => c.name)
+  CHATTER.forEach(([d, text], i) => {
+    if (d <= upto && ghosts.length) out.push({ kind: 'bot', day: d, who: ghosts[i % ghosts.length], text })
+  })
+  for (let s = 1; s <= 4; s++) {
+    const d = STAGES[s].day
+    if (d > upto) break
+    const cut = sim.candidates.filter((c) => c.stageReached === s - 1 && (c.outcome !== 'rejected' || c.outDay === d))
+    const left = cut.filter((c) => c.outcome === 'ghosted').length
+    const lucky = sim.candidates.find((c) => !c.isUser && c.stageReached >= s)
+    if (s === 1 && lucky) out.push({ kind: 'bot', day: d, who: lucky.name, text: 'got a call!! 🎉' })
+    if (left) out.push({ kind: 'system', day: d, text: `${left} people left on read` })
+  }
+  return out
 }
 // First run of a session: pick luck where the user gets ghosted early, so the replay (the app's point) is always reachable.
 function ghostSeed() {
@@ -27,7 +53,7 @@ function ghostSeed() {
   return Math.floor(Math.random() * 1e9)
 }
 
-const REJECT_TEXT = 'Unfortunately, we have decided to move forward with other candidates. We wish you the best.'
+const REJECT_TEXT = 'Thanks, but we went with someone else.'
 
 export default function Phone() {
   const [name, setName] = useState(() => localStorage.getItem('dtr_name') ?? '')
@@ -80,22 +106,22 @@ export default function Phone() {
       const lastContact = Math.max(0, ...sim.events.filter((e) => e.day <= day).map((e) => e.day))
       const silence = day - lastContact
       const n = stats?.runs ?? 0
-      if (silence === 7) {
+      if (silence === 7 && coachLines.length === 0) {
         addCoach(day, n >= 5 && stats?.median != null
-          ? `${job.company} usually replies in ${Math.round(stats.median)} days (from ${n} runs here). Silence is normal for now.`
-          : `Not enough runs yet for ${job.company}. Most companies reply within 7–10 days. Silence is normal for now.`)
+          ? `${job.company} usually replies in ${Math.round(stats.median)} days (${n} runs). Relax.`
+          : 'Day 7 of silence is normal. Relax.')
       } else if (silence === 14 && !followedUp) {
-        addCoach(day, 'Two weeks of silence. A short follow-up is fair now.')
+        addCoach(day, '2 weeks quiet. One follow-up is fair.')
         setPause('followup')
       } else if (silence === 21 || (day === STAGES[5].day + 1 && !askedMoveOn.current && silence >= 7)) {
         askedMoveOn.current = true
-        if (silence < 21) addCoach(day, `Someone got the offer on Day ${STAGES[5].day}.`)
+        if (silence < 21) addCoach(day, 'Someone already got the offer.')
         const pct = stats?.ghostedPct
         addCoach(day, (n >= 5 && pct != null
-          ? `${pct}% of people here never heard back from ${job.company}.`
-          : 'Three weeks of silence usually means no.') + ' Move on? We keep watching this one for you.')
+          ? `${pct}% never heard back from ${job.company}.`
+          : '3 weeks quiet usually means no.') + ' Move on? I\'ll keep watching.')
         if (sim.user.stageReached >= 2)
-          addCoach(day, 'Ontario: after an interview, employers with 25+ staff must tell you within 45 days whether they decided.')
+          addCoach(day, 'Ontario: after an interview, they owe you an answer in 45 days.')
         setPause('moveon')
       }
     }
@@ -178,14 +204,10 @@ export default function Phone() {
           />
           <button className="rounded-[4px] bg-accent px-5 py-3.5 font-medium text-white">Start</button>
         </form>
-        <div className="mt-10 space-y-3 border-t border-line pt-6" aria-hidden>
-          <div className="flex flex-col items-end">
-            <div className="max-w-[80%] rounded-[4px] border border-ink px-3 py-2 text-[15px]">Applied: Product Designer, Lakeshore Robotics</div>
-            <div className="mt-1 font-mono text-[11px] text-muted">Delivered · Day 0</div>
-          </div>
-          <div className="h-16" />
-          <div className="text-center font-mono text-xs text-muted">Day 14 · no reply</div>
-          <div className="border-l-2 border-accent py-1 pl-3 text-[14px]"><span className="font-mono text-[11px] text-accent">COACH · DAY 14</span> Two weeks of silence. A short follow-up is fair now.</div>
+        <div className="mt-10 space-y-3" aria-hidden>
+          <Bubble line={{ kind: 'bot', day: 3, who: 'jay', text: 'anyone heard back?' }} />
+          <Bubble line={{ kind: 'system', day: 9, text: '14 people left on read' }} />
+          <Bubble line={{ kind: 'coach', day: 14, text: '2 weeks quiet. One follow-up is fair.' }} />
         </div>
         <Feed feed={feed} />
       </Shell>
@@ -194,16 +216,18 @@ export default function Phone() {
 
   const lines: Line[] = []
   if (sim && day >= 0) {
-    lines.push({ kind: 'me', day: 0, text: `Hi! I'd love to apply for ${job.title} at ${job.company}.` })
+    lines.push({ kind: 'system', day: 0, text: `${name} and 23 others joined` })
+    lines.push({ kind: 'me', day: 0, text: `Applied for ${job.title} 🙏` })
+    lines.push(...groupLines(sim, Math.min(day, movedOnDay ?? 45)))
     for (const e of sim.events) {
       if (e.day > day) break
       if (e.kind === 'reply') lines.push({ kind: 'them', day: e.day, text: REPLY_TEXT[e.stage].replace('{n}', name) })
       if (e.kind === 'rejected') lines.push({ kind: 'them', day: e.day, text: REJECT_TEXT })
-      if (e.kind === 'offer') lines.push({ kind: 'them', day: e.day, text: `We'd love to offer you the role, ${name}!` })
-      if (e.kind === 'filled' && movedOnDay == null) lines.push({ kind: 'system', day: e.day, text: 'This position has been filled.' })
+      if (e.kind === 'offer') lines.push({ kind: 'them', day: e.day, text: `@${name} the offer is yours 🎉` })
+      if (e.kind === 'filled' && movedOnDay == null) lines.push({ kind: 'system', day: e.day, text: 'Position filled. Chat closed.' })
     }
     lines.push(...coachLines)
-    if (followDay != null) lines.push({ kind: 'me', day: followDay, text: 'Hi! Just checking in on my application. Still very interested.' })
+    if (followDay != null) lines.push({ kind: 'me', day: followDay, text: 'Hi! Any update on my application?' })
     lines.sort((a, b) => a.day - b.day)
   }
   const counts = sim ? countsByDay(sim, Math.max(day, 0)) : [24]
@@ -213,26 +237,23 @@ export default function Phone() {
     <Shell>
       {day >= 0 && (
         <header className="sticky top-0 z-10 -mx-6 border-b border-line bg-paper/95 px-6 py-3 backdrop-blur">
-          <div className="flex items-baseline justify-between font-mono text-xs text-muted">
-            <span>{job.code} · {job.title}</span>
-            <span className="text-ink">DAY {Math.min(day, 45)}</span>
+          <div className="flex items-center gap-3">
+            <Avatar label={job.company} tone="ink" />
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-semibold">{job.title}</div>
+              <div className="font-mono text-[11px] text-muted">24 people · {counts[counts.length - 1]} still in</div>
+            </div>
+            <span className="font-mono text-sm">D{Math.min(day, 45)}</span>
           </div>
-          <div className="mt-1 font-mono text-xs">
-            {STAGES.slice(0, counts.length).map((s, i) => (
-              <span key={s.key} className={i === counts.length - 1 ? 'text-ink' : 'text-muted'}>
-                {i > 0 && ' → '}{counts[i]} {i === 0 ? 'applied' : s.label.toLowerCase()}
-              </span>
-            ))}
-          </div>
-          {mode === 'with' && <div className="mt-1 font-mono text-[11px] text-accent">REPLAY · same luck, now with the app</div>}
+          {mode === 'with' && <div className="mt-2 font-mono text-[11px] text-accent">REPLAY · same luck + coach</div>}
         </header>
       )}
 
       {day < 0 && (
         <>
           <Hero />
-          <p className="mt-6 text-[15px] leading-relaxed">
-            Hi {name}. Apply to <b>{job.title}</b> at {job.company} with 23 other candidates. Watch 45 days of hiring in 30 seconds.
+          <p className="mt-6 text-[15px]">
+            <b>{job.title}</b> · {job.company}. You + 23 others. 30 seconds.
           </p>
           <button onClick={() => start('without', false)} className="mt-6 w-full rounded-[4px] bg-accent py-4 text-lg font-medium text-white">
             Send application
@@ -247,11 +268,11 @@ export default function Phone() {
         <section className="pb-6 pt-4">
           {lines.map((l, i) => {
             const prev = lines[i - 1]
-            const gap = prev ? Math.min(160, (l.day - prev.day) * 7) : 0
+            const gap = prev ? Math.min(48, (l.day - prev.day) * 4) + 8 : 0
             const newWeek = l.day > 0 && (!prev || Math.floor(prev.day / 7) !== Math.floor(l.day / 7))
             return (
               <div key={i} style={{ marginTop: gap }}>
-                {newWeek && <div className="mb-3 text-center font-mono text-[11px] text-muted">— Day {l.day} —</div>}
+                {newWeek && <div className="mb-3 text-center font-mono text-[11px] text-muted">Day {l.day}</div>}
                 <Bubble line={l} />
               </div>
             )
@@ -304,44 +325,49 @@ function Hero() {
     <div className="pt-12">
       <h1 className="font-display text-[clamp(48px,14vw,72px)] leading-[0.92] md:text-[112px] md:leading-[0.9] tracking-[-0.03em]">Did they ever reply?</h1>
       <p className="mt-3 font-mono text-xs text-muted">a.k.a. left on read · 읽씹</p>
-      <p className="mt-6 text-[15px] leading-relaxed md:max-w-xl md:text-lg">
-        Most job applications end in silence. This app tells you when to follow up and when to move on, based on how fast each company
-        actually replied to everyone here.
-      </p>
+      <p className="mt-6 text-[15px] md:text-lg">Join a group chat of 24 applicants. See who gets left on read.</p>
     </div>
+  )
+}
+
+function Avatar({ label, tone }: { label: string; tone: 'ink' | 'accent' | 'line' }) {
+  const bg = tone === 'ink' ? 'bg-ink text-paper' : tone === 'accent' ? 'bg-accent text-white' : 'bg-line text-ink'
+  return (
+    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full font-mono text-[11px] font-semibold uppercase ${bg}`}>
+      {label.slice(0, 2)}
+    </span>
   )
 }
 
 function Bubble({ line }: { line: Line }) {
   if (line.kind === 'me')
     return (
-      <div className="flex flex-col items-end">
-        <div className="max-w-[80%] rounded-[4px] border border-ink px-3 py-2 text-[15px]">{line.text}</div>
-        <div className="mt-1 font-mono text-[11px] text-muted">Delivered · Day {line.day}</div>
+      <div className="flex justify-end">
+        <div className="max-w-[78%] rounded-2xl rounded-br-sm bg-accent px-3 py-2 text-[15px] text-white">{line.text}</div>
       </div>
     )
-  if (line.kind === 'them')
-    return (
-      <div className="flex">
-        <div className="max-w-[80%] rounded-[4px] bg-ink px-3 py-2 text-[15px] text-paper">{line.text}</div>
+  if (line.kind === 'system')
+    return <div className="text-center"><span className="rounded-full bg-line/60 px-3 py-1 font-mono text-[11px] text-muted">{line.text}</span></div>
+  const who = line.kind === 'them' ? 'Recruiter' : line.kind === 'coach' ? 'Coach' : (line.who ?? '')
+  const tone = line.kind === 'them' ? 'ink' : line.kind === 'coach' ? 'accent' : 'line'
+  return (
+    <div className="flex gap-2">
+      <Avatar label={who} tone={tone} />
+      <div className="min-w-0 flex-1">
+        <div className={`mb-0.5 text-[11px] ${line.kind === 'coach' ? 'text-accent' : 'text-muted'}`}>{who}</div>
+        <div className={`inline-block max-w-[85%] rounded-2xl rounded-tl-sm px-3 py-2 text-[15px] ${line.kind === 'coach' ? 'border border-accent' : 'bg-line/60'}`}>
+          {line.text}
+        </div>
       </div>
-    )
-  if (line.kind === 'coach')
-    return (
-      <div className="border-l-2 border-accent py-1 pl-3 text-[14px]">
-        <span className="font-mono text-[11px] text-accent">COACH · DAY {line.day}</span>
-        <br />
-        {line.text}
-      </div>
-    )
-  return <div className="text-center font-mono text-xs text-muted">{line.text}</div>
+    </div>
+  )
 }
 
 function Silence({ day }: { day: number }) {
   return (
     <div className="mt-6 flex items-center gap-3 font-mono text-[11px] text-muted">
       <span className="animate-pulse">•••</span>
-      <span>Day {day}. {day >= 14 ? 'Still nothing.' : 'Waiting…'}</span>
+      <span>Day {day}</span>
     </div>
   )
 }
@@ -373,7 +399,7 @@ function Result(p: {
           </div>
         </>
       )}
-      <p className="mt-4 text-[15px]">{ghosted} of {p.sim.candidates.length} candidates never heard back. That's every job search.</p>
+      <p className="mt-4 text-[15px]">{ghosted}/{p.sim.candidates.length} never heard back.</p>
       {p.mode === 'without' && p.outcome === 'ghosted' && (
         <button onClick={p.onReplay} className="mt-6 w-full rounded-[4px] bg-accent py-4 text-lg font-medium text-white">
           Replay with the app
