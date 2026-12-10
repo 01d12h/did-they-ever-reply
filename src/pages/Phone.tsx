@@ -190,7 +190,8 @@ export default function Phone() {
         <section className="grid min-h-[calc(100svh-49px)] content-start gap-12 pt-8 pb-12 md:grid-cols-[1fr_360px] md:content-center md:items-center md:pt-6">
         <div>
         <h1 className="font-display text-[clamp(40px,11.5vw,64px)] leading-[0.92] tracking-[-0.03em] md:text-[80px]">Your recruiter left you on read.</h1>
-        <p className="mt-4 text-lg md:text-xl">See who else heard back. Know when to move on.</p>
+        <p className="mt-4 text-lg font-semibold md:text-xl">A group chat for everyone who applied to the same job.</p>
+        <p className="mt-1 text-lg text-muted md:text-xl">See who heard back. Know when to move on.</p>
         <div className="mt-8 flex flex-col items-end" aria-hidden>
           <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-accent px-4 py-3 text-lg text-white">Hi! Any update on my application?</div>
           <div className="mt-1 font-mono text-xs text-muted">Read · Day 24</div>
@@ -278,7 +279,7 @@ export default function Phone() {
             <Avatar label={job.company} tone="ink" />
             <div className="min-w-0 flex-1">
               <div className="font-semibold leading-tight">{job.title}</div>
-              <div className="font-mono text-[11px] text-muted"><span className="hidden sm:inline">{job.code} · </span>24 applied · Day {day}</div>
+              <div className="font-mono text-[11px] text-muted">Practice · 24 applied · Day {day} of 45</div>
             </div>
             <span className="font-mono text-sm">D{Math.min(day, 45)}</span>
           </div>
