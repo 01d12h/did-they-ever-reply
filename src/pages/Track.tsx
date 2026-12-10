@@ -30,8 +30,9 @@ function roomKey(company: string, title: string) {
   return normalizePostingKey('', normName(company), normName(title))
 }
 
+const safeDecode = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
 const titleCase = (slug: string) =>
-  decodeURIComponent(slug).replace(/[-_+]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b\w/g, (c) => c.toUpperCase())
+  safeDecode(slug).replace(/[-_+]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b\w/g, (c) => c.toUpperCase())
 
 const BOARDS = new Set(['indeed', 'glassdoor', 'ziprecruiter', 'linkedin', 'monster', 'workopolis', 'wellfound', 'simplyhired', 'google'])
 
@@ -57,6 +58,52 @@ function guessFromUrl(raw: string): { company: string; title: string } {
   return { company: titleCase(label), title: '' }
 }
 
+// Title similarity: drop level/location noise, compare word sets (Jaccard).
+const NOISE = new Set(['senior', 'sr', 'jr', 'junior', 'i', 'ii', 'iii', 'iv', '1', '2', '3', 'intern', 'internship', 'new', 'grad', 'graduate',
+  '2025', '2026', '2027', 'remote', 'hybrid', 'onsite', 'toronto', 'canada', 'on', 'ontario', 'gta', 'the', 'a', 'of', 'and', '-', '&'])
+function tokens(t: string) {
+  return new Set(normName(t).split(/[\s/,-]+/).filter((w) => w && !NOISE.has(w)))
+}
+function similarity(a: string, b: string) {
+  const A = tokens(a), B = tokens(b)
+  if (!A.size || !B.size) return normName(a) === normName(b) ? 1 : 0
+  let inter = 0
+  for (const w of A) if (B.has(w)) inter++
+  return inter / (A.size + B.size - inter)
+}
+
+type OpenRoom = { key: string; title: string; people: number; score: number }
+
+// Rooms already open for this company (from signals), best title match first.
+function useCompanyRooms(company: string, title: string) {
+  const [rows, setRows] = useState<{ posting_key: string; user_id: string }[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const c = normName(company)
+  useEffect(() => {
+    if (!supabaseReady || !c) { setRows([]); return }
+    const t = setTimeout(() => {
+      const prefix = `${c}|`.replace(/[\\%_]/g, (m) => `\\${m}`)
+      supabase.from('signals').select('posting_key, user_id').like('posting_key', `${prefix}%`).limit(200) // cut-ok: one company rarely has 200 posts
+        .then(({ data, error }) => { if (error) setError(`Open chats: ${error.message}`); else { setError(null); setRows(data ?? []) } })
+    }, 300)
+    return () => clearTimeout(t)
+  }, [c])
+  const rooms = useMemo(() => {
+    const by = new Map<string, Set<string>>()
+    for (const r of rows) {
+      if (!by.has(r.posting_key)) by.set(r.posting_key, new Set())
+      by.get(r.posting_key)!.add(r.user_id)
+    }
+    return [...by.entries()]
+      .map(([key, users]): OpenRoom => {
+        const roomTitle = key.slice(key.indexOf('|') + 1)
+        return { key, title: titleCase(roomTitle), people: users.size, score: title.trim() ? similarity(title, roomTitle) : 0 }
+      })
+      .sort((a, b) => b.score - a.score || b.people - a.people)
+  }, [rows, title])
+  return { rooms, error }
+}
+
 function coach(n: number, j: Job) {
   if (n < 7) return { text: `Day ${n}. Silence this early is normal. Nothing to do yet.`, followUp: false, moveOn: false }
   if (n < 14) return { text: `Day ${n}. ${j.company || 'They'} may still be reviewing. Give it until Day 14.`, followUp: false, moveOn: false }
@@ -71,7 +118,7 @@ function followUpText(j: Job) {
 function loadSaved(): Job | null {
   try {
     const j = JSON.parse(localStorage.getItem(STORE) ?? 'null') as Job | null
-    return j && j.key === roomKey(j.company, j.title) ? j : null // drop rooms saved under the old link-based key
+    return j && j.key.includes('|') ? j : null // drop rooms saved under the old link-based key
   } catch { return null }
 }
 
@@ -95,16 +142,37 @@ export default function Track() {
     setForm((f) => ({ ...f, url, company: g.company || f.company, title: g.title || f.title }))
   }
 
-  function save(e: React.FormEvent) {
-    e.preventDefault()
+  const { rooms, error: roomsErr } = useCompanyRooms(form.company, form.title)
+  const best = rooms[0] && rooms[0].score >= 0.5 ? rooms[0] : null
+  const [opening, setOpening] = useState(false)
+
+  function enter(key: string, title: string) {
     const company = form.company.trim()
-    const title = form.title.trim()
-    if (!normName(company) || !normName(title)) { setErr('Add the company and the role. That is what puts you in the right chat.'); return }
-    const j: Job = { key: roomKey(company, title), url: form.url.trim(), company, title, applied: form.applied || today() }
+    const j: Job = { key, url: form.url.trim(), company, title, applied: form.applied || today() }
     localStorage.setItem(STORE, JSON.stringify(j))
     setJob(j)
     setErr(null)
     setParams({ c: company, t: title }, { replace: true })
+  }
+
+  function valid() {
+    if (normName(form.company) && normName(form.title)) return true
+    setErr('Add the company and the role. That is what puts you in the right chat.')
+    return false
+  }
+
+  // Open a new chat: the first signal (still nothing, day N) makes it show up for the next person.
+  async function openNew(e?: React.FormEvent) {
+    e?.preventDefault()
+    if (!valid()) return
+    if (best && e) { enter(best.key, best.title); return } // Enter key joins the suggested chat
+    setOpening(true)
+    const title = form.title.trim()
+    const key = roomKey(form.company, title)
+    const er = await postSignal(key, 'still_nothing', daysSince(form.applied || today()))
+    setOpening(false)
+    if (er) { setErr(`Could not open the chat: ${er}`); return }
+    enter(key, title)
   }
 
   const shell = (body: React.ReactNode) => (
@@ -121,7 +189,7 @@ export default function Track() {
   if (!job) {
     const input = 'mt-1 w-full rounded-[4px] border border-ink bg-white px-3 py-3 text-base text-ink outline-none'
     return shell(
-      <form onSubmit={save} className="mt-8">
+      <form onSubmit={openNew} className="mt-8">
         <h1 className="font-display text-[clamp(44px,13vw,72px)] leading-[0.92] tracking-[-0.04em]">Did they ever reply?</h1>
         <p className="mt-3 text-[15px] text-muted">
           {shared ? `Joining the chat for ${sharedT} at ${sharedC}. When did you apply?` : 'Paste the job link from anywhere. Everyone who applied to the same job shares one quiet chat.'}
@@ -140,7 +208,33 @@ export default function Track() {
         <label className="mt-4 block font-mono text-xs text-muted">Applied on
           <input type="date" max={today()} value={form.applied} onChange={(e) => setForm({ ...form, applied: e.target.value })} className={input} />
         </label>
-        <button className="mt-6 w-full rounded-[4px] bg-accent py-4 text-lg font-semibold text-white">Join this job's chat</button>
+        {roomsErr && <p className="mt-3 font-mono text-xs text-accent">{roomsErr}</p>}
+        {best && (
+          <button type="button" onClick={() => valid() && enter(best.key, best.title)}
+            className="mt-6 w-full rounded-[4px] bg-accent px-3 py-4 text-left text-white">
+            <span className="block font-mono text-[11px] opacity-80">CLOSEST OPEN CHAT</span>
+            <span className="text-lg font-semibold">Join: {form.company.trim()} · {best.title}</span>
+            <span className="font-mono text-xs"> ({best.people} {best.people === 1 ? 'person' : 'people'})</span>
+          </button>
+        )}
+        <button type="button" disabled={opening} onClick={() => openNew()}
+          className={`mt-3 w-full rounded-[4px] py-4 text-lg font-semibold disabled:opacity-50 ${best ? 'border border-ink' : 'mt-6 bg-accent text-white'}`}>
+          {opening ? 'Opening…' : 'Open a new chat for this job'}
+        </button>
+        {rooms.length > (best ? 1 : 0) && (
+          <div className="mt-6">
+            <p className="font-mono text-[11px] text-muted">OTHER OPEN CHATS AT {form.company.trim().toUpperCase()}</p>
+            <ul className="mt-2 divide-y divide-line border-y border-line">
+              {rooms.filter((r) => r !== best).slice(0, 8).map((r) => (
+                <li key={r.key}>
+                  <button type="button" onClick={() => valid() && enter(r.key, r.title)} className="flex w-full justify-between py-3 text-left text-[15px]">
+                    <span>{r.title}</span><span className="font-mono text-xs text-muted">{r.people} {r.people === 1 ? 'person' : 'people'} →</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <p className="mt-3 font-mono text-[11px] text-muted">Matched by company + role, so LinkedIn and Indeed links for the same job land in one chat.</p>
       </form>,
     )
