@@ -1,4 +1,4 @@
-// /track: track one real application. The posting link is the room key; people with the same link share signals.
+// /track: track one real application. The room key is company + role, so the same job from any job board lands in one chat.
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { supabase, supabaseReady } from '../lib/supabase'
@@ -15,6 +15,48 @@ function daysSince(applied: string) {
   return Math.min(365, Math.max(0, Number.isFinite(n) ? n : 0))
 }
 
+// "Shopify Inc." and "shopify" → "shopify"; "Product Designer (Remote) - Toronto" → "product designer"
+function normName(s: string) {
+  return s.toLowerCase()
+    .replace(/\(.*?\)|\[.*?\]/g, ' ')
+    .replace(/\s[-–—|·]\s.*$/, ' ')
+    .replace(/[.,]/g, ' ')
+    .replace(/\b(inc|ltd|limited|corp|corporation|llc|co)\s*$/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function roomKey(company: string, title: string) {
+  return normalizePostingKey('', normName(company), normName(title))
+}
+
+const titleCase = (slug: string) =>
+  decodeURIComponent(slug).replace(/[-_+]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b\w/g, (c) => c.toUpperCase())
+
+const BOARDS = new Set(['indeed', 'glassdoor', 'ziprecruiter', 'linkedin', 'monster', 'workopolis', 'wellfound', 'simplyhired', 'google'])
+
+// Guess company + role from the link alone (no server call). Returns what it could find.
+function guessFromUrl(raw: string): { company: string; title: string } {
+  let u: URL
+  try { u = new URL(raw.trim()) } catch { return { company: '', title: '' } }
+  const host = u.hostname.toLowerCase().replace(/^www\./, '')
+  const parts = u.pathname.split('/').filter(Boolean)
+  const li = u.pathname.match(/\/jobs\/view\/([a-z0-9-]+?)-at-([a-z0-9-]+?)-(\d+)\/?$/i)
+  if (host.endsWith('linkedin.com') && li) return { title: titleCase(li[1]), company: titleCase(li[2]) }
+  if (host.endsWith('greenhouse.io') && parts[0]) return { company: titleCase(parts[0]), title: '' }
+  if (host === 'jobs.lever.co' && parts[0]) return { company: titleCase(parts[0]), title: '' }
+  if (host === 'jobs.ashbyhq.com' && parts[0]) return { company: titleCase(parts[0]), title: '' }
+  const wd = host.match(/^([a-z0-9-]+)\.wd\d+\.myworkdayjobs\.com$/)
+  if (wd) {
+    const last = parts[parts.length - 1] ?? ''
+    const t = last.match(/^(.+?)_(?:R|JR|REQ)?[-_]?\d+/i)
+    return { company: titleCase(wd[1]), title: t ? titleCase(t[1]) : '' }
+  }
+  const label = host.split('.').filter((p) => !['jobs', 'careers', 'boards', 'apply', 'job-boards', 'career'].includes(p))[0] ?? ''
+  if (!label || BOARDS.has(label)) return { company: '', title: '' }
+  return { company: titleCase(label), title: '' }
+}
+
 function coach(n: number, j: Job) {
   if (n < 7) return { text: `Day ${n}. Silence this early is normal. Nothing to do yet.`, followUp: false, moveOn: false }
   if (n < 14) return { text: `Day ${n}. ${j.company || 'They'} may still be reviewing. Give it until Day 14.`, followUp: false, moveOn: false }
@@ -27,34 +69,42 @@ function followUpText(j: Job) {
 }
 
 function loadSaved(): Job | null {
-  try { return JSON.parse(localStorage.getItem(STORE) ?? 'null') } catch { return null }
+  try {
+    const j = JSON.parse(localStorage.getItem(STORE) ?? 'null') as Job | null
+    return j && j.key === roomKey(j.company, j.title) ? j : null // drop rooms saved under the old link-based key
+  } catch { return null }
 }
 
 export default function Track() {
   const [params, setParams] = useSearchParams()
-  const shared = params.get('p')
+  const sharedC = params.get('c') ?? ''
+  const sharedT = params.get('t') ?? ''
+  const shared = sharedC && sharedT ? roomKey(sharedC, sharedT) : null
   const [job, setJob] = useState<Job | null>(() => {
     const saved = loadSaved()
-    if (shared) {
-      if (saved?.key === shared) return saved
-      return null
-    }
+    if (shared) return saved?.key === shared ? saved : null
     return saved
   })
-  const [form, setForm] = useState({ url: '', company: params.get('c') ?? '', title: params.get('t') ?? '', applied: today() })
+  const [form, setForm] = useState({ url: '', company: sharedC, title: sharedT, applied: today() })
   const [err, setErr] = useState<string | null>(null)
 
   useEffect(() => { ensureSession().then((e) => e && setErr(`Sign-in: ${e}`)) }, [])
 
+  function onUrl(url: string) {
+    const g = guessFromUrl(url)
+    setForm((f) => ({ ...f, url, company: g.company || f.company, title: g.title || f.title }))
+  }
+
   function save(e: React.FormEvent) {
     e.preventDefault()
-    const key = shared ?? normalizePostingKey(form.url, form.company, form.title)
-    if (!key || (!shared && !form.url.trim())) { setErr('Paste the job posting link.'); return }
-    const j: Job = { key, url: form.url.trim(), company: form.company.trim(), title: form.title.trim(), applied: form.applied || today() }
+    const company = form.company.trim()
+    const title = form.title.trim()
+    if (!normName(company) || !normName(title)) { setErr('Add the company and the role. That is what puts you in the right chat.'); return }
+    const j: Job = { key: roomKey(company, title), url: form.url.trim(), company, title, applied: form.applied || today() }
     localStorage.setItem(STORE, JSON.stringify(j))
     setJob(j)
     setErr(null)
-    setParams({ p: key, ...(j.title ? { t: j.title } : {}), ...(j.company ? { c: j.company } : {}) }, { replace: true })
+    setParams({ c: company, t: title }, { replace: true })
   }
 
   const shell = (body: React.ReactNode) => (
@@ -69,30 +119,29 @@ export default function Track() {
   )
 
   if (!job) {
-    const input = 'mt-1 w-full rounded-[4px] border border-ink bg-white px-3 py-3 text-base outline-none'
+    const input = 'mt-1 w-full rounded-[4px] border border-ink bg-white px-3 py-3 text-base text-ink outline-none'
     return shell(
       <form onSubmit={save} className="mt-8">
         <h1 className="font-display text-[clamp(44px,13vw,72px)] leading-[0.92] tracking-[-0.04em]">Did they ever reply?</h1>
         <p className="mt-3 text-[15px] text-muted">
-          {shared ? `Joining the room for ${params.get('t') || shared}. When did you apply?` : 'Paste the posting. Everyone who applied to the same link shares one quiet room.'}
+          {shared ? `Joining the chat for ${sharedT} at ${sharedC}. When did you apply?` : 'Paste the job link from anywhere. Everyone who applied to the same job shares one quiet chat.'}
         </p>
-        {!shared && (
-          <label className="mt-6 block font-mono text-xs text-muted">Job posting link
-            <input required type="url" inputMode="url" placeholder="https://…" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} className={input} />
-          </label>
-        )}
+        <label className="mt-6 block font-mono text-xs text-muted">Job posting link{shared ? ' (optional)' : ''}
+          <input type="url" inputMode="url" placeholder="https://…" value={form.url} onChange={(e) => onUrl(e.target.value)} className={input} />
+        </label>
         <div className="mt-4 grid grid-cols-2 gap-3">
           <label className="block font-mono text-xs text-muted">Company
-            <input value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} maxLength={60} className={input} />
+            <input required value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} maxLength={60} className={input} />
           </label>
           <label className="block font-mono text-xs text-muted">Role
-            <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={80} className={input} />
+            <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={80} className={input} />
           </label>
         </div>
         <label className="mt-4 block font-mono text-xs text-muted">Applied on
           <input type="date" max={today()} value={form.applied} onChange={(e) => setForm({ ...form, applied: e.target.value })} className={input} />
         </label>
-        <button className="mt-6 w-full rounded-[4px] bg-accent py-4 text-lg font-semibold text-white">Open the room</button>
+        <button className="mt-6 w-full rounded-[4px] bg-accent py-4 text-lg font-semibold text-white">Join this job's chat</button>
+        <p className="mt-3 font-mono text-[11px] text-muted">Matched by company + role, so LinkedIn and Indeed links for the same job land in one chat.</p>
       </form>,
     )
   }
@@ -130,7 +179,7 @@ function TrackRoom({ job, onReset }: { job: Job; onReset: () => void }) {
   }, [history])
   const people = new Set(all.map((s) => s.user_id)).size
 
-  const roomUrl = `${window.location.origin}/track?${new URLSearchParams({ p: job.key, ...(job.title ? { t: job.title } : {}), ...(job.company ? { c: job.company } : {}) })}`
+  const roomUrl = `${window.location.origin}/track?${new URLSearchParams({ c: job.company, t: job.title })}`
 
   async function copy(text: string, done: string) {
     try { await navigator.clipboard.writeText(text); setMsg(done) } catch { setMsg(`Copy failed. Select it: ${text}`) }
@@ -147,8 +196,8 @@ function TrackRoom({ job, onReset }: { job: Job; onReset: () => void }) {
   return (
     <>
       <div className="mt-6">
-        <p className="font-mono text-xs text-muted">{job.company || 'Company'} · {job.title || 'Role'}</p>
-        <p className="truncate font-mono text-[11px] text-muted">{job.url || job.key}</p>
+        <p className="text-[15px] font-semibold">{job.company} · {job.title}</p>
+        <p className="font-mono text-[11px] text-muted">{people} {people === 1 ? 'person has' : 'people have'} posted here · {heardBack} heard back</p>
         <h1 className="mt-3 font-display text-[clamp(56px,18vw,96px)] leading-[0.9] tracking-[-0.04em]">Day {n}</h1>
         <p className="font-mono text-sm">since you applied</p>
       </div>
