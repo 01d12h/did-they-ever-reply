@@ -35,7 +35,7 @@ function groupLines(sim: SimResult, upto: number): Line[] {
     const left = cut.filter((c) => c.outcome === 'ghosted').length
     const lucky = sim.candidates.find((c) => !c.isUser && c.stageReached >= s)
     if (s === 1 && lucky) out.push({ kind: 'bot', day: d, who: lucky.name, text: 'got a call!! 🎉' })
-    if (left) out.push({ kind: 'system', day: d, text: `${left} people left on read` })
+    if (left) out.push({ kind: 'system', day: d, text: `${left} ${left === 1 ? 'person' : 'people'} left on read` })
   }
   return out
 }
@@ -207,6 +207,7 @@ export default function Phone() {
           />
           <button className="rounded-[4px] bg-accent px-5 py-3.5 font-medium text-white">Start</button>
         </form>
+        <TrackLink />
         <section className="mt-12 border-t border-ink pt-4" aria-hidden>
           <div className="mb-4 text-lg font-semibold">Without the app</div>
           <div className="space-y-3">
@@ -266,8 +267,8 @@ export default function Phone() {
           <div className="flex items-center gap-3">
             <Avatar label={job.company} tone="ink" />
             <div className="min-w-0 flex-1">
-              <div className="truncate font-semibold">{job.title}</div>
-              <div className="truncate font-mono text-[11px] text-muted">{job.code} · 24 applicants · {botHeard + signals.heardBack} heard back</div>
+              <div className="font-semibold leading-tight">{job.title}</div>
+              <div className="font-mono text-[11px] text-muted"><span className="hidden sm:inline">{job.code} · </span>24 applied · {botHeard + signals.heardBack} heard back</div>
             </div>
             <span className="font-mono text-sm">D{Math.min(day, 45)}</span>
           </div>
@@ -381,6 +382,7 @@ function About() {
       <div className="mt-6 flex gap-3">
         <Link to="/screen" className="rounded-[4px] bg-ink px-4 py-3 text-sm font-semibold text-white">Open the big-screen view →</Link>
         <Link to="/room" className="rounded-[4px] border border-ink px-4 py-3 text-sm font-semibold">Live round</Link>
+        <Link to="/track" className="rounded-[4px] border border-ink px-4 py-3 text-sm font-semibold">Track a real application</Link>
       </div>
     </aside>
   )
@@ -466,6 +468,7 @@ function Result(p: {
         </>
       )}
       <p className="mt-4 text-[15px]">{ghosted}/{p.sim.candidates.length} never heard back.</p>
+      {p.outcome === 'moved_on' && <TrackLink />}
       {p.mode === 'without' && p.outcome === 'ghosted' && (
         <button onClick={p.onReplay} className="mt-6 w-full rounded-[4px] bg-accent py-4 text-lg font-medium text-white">
           Replay with the app
@@ -511,5 +514,11 @@ function RoomLink() {
       {open && <span className="h-2 w-2 rounded-full bg-accent" />}
       {open ? 'A live round is open → Join' : 'Live round with the room →'}
     </Link>
+  )
+}
+
+function TrackLink() {
+  return (
+    <Link to="/track" className="mt-4 block font-mono text-sm font-semibold underline">Track a real application →</Link>
   )
 }
