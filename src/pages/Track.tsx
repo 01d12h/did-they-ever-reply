@@ -1,5 +1,6 @@
 // /track: track one real application. The room key is company + role, so the same job from any job board lands in one chat.
 import { useEffect, useMemo, useState } from 'react'
+import TopNav from '../components/TopNav'
 import { Link, useSearchParams } from 'react-router-dom'
 import { supabase, supabaseReady } from '../lib/supabase'
 import { ensureSession } from '../lib/runs'
@@ -176,6 +177,8 @@ export default function Track() {
   }
 
   const shell = (body: React.ReactNode) => (
+    <>
+    <TopNav />
     <main className="mx-auto flex min-h-screen w-full max-w-md flex-col px-5 pb-10 pt-8 md:max-w-xl">
       <div className="flex items-baseline justify-between font-mono text-[11px] text-muted">
         <span>TRACK A REAL ONE</span>
@@ -184,6 +187,7 @@ export default function Track() {
       {err && <p className="mt-3 font-mono text-xs text-accent">{err}</p>}
       {body}
     </main>
+    </>
   )
 
   if (!job) {

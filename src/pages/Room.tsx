@@ -1,5 +1,6 @@
 // /room: phone view of the live room round. Everyone applies to one job; the host moves stages.
 import { useEffect, useRef, useState } from 'react'
+import TopNav from '../components/TopNav'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { ROOM_STAGES, fire, funnel, mmss, secondsLeft, useNow, useRoom, type Application, type RoomEvent } from '../lib/room'
@@ -62,6 +63,8 @@ export default function Room() {
   }
 
   const shell = (body: React.ReactNode) => (
+    <>
+    <TopNav />
     <main className="mx-auto flex min-h-screen max-w-md flex-col px-5 pb-10 pt-8">
       <div className="flex items-baseline justify-between font-mono text-[11px] text-muted">
         <span>LIVE ROUND</span>
@@ -72,6 +75,7 @@ export default function Room() {
       {body}
       <Link to="/" className="mt-auto pt-10 font-mono text-xs text-muted underline">Solo run · 30 seconds →</Link>
     </main>
+    </>
   )
 
   if (!name) {
