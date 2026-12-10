@@ -359,15 +359,15 @@ export default function Phone() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto flex min-h-screen max-w-md flex-col md:max-w-2xl px-6 pb-10">{children}</main>
+  return <main className="mx-auto flex min-h-screen max-w-md flex-col px-6 pb-10 md:my-10 md:min-h-[880px] md:max-w-[430px] md:rounded-[44px] md:border-[10px] md:border-ink md:bg-paper">{children}</main>
 }
 
 function Hero() {
   return (
     <div className="pt-12">
-      <h1 className="font-display text-[clamp(48px,14vw,72px)] leading-[0.92] md:text-[112px] md:leading-[0.9] tracking-[-0.03em]">Did they ever reply?</h1>
+      <h1 className="font-display text-[clamp(48px,14vw,72px)] leading-[0.92] tracking-[-0.03em]">Did they ever reply?</h1>
       <p className="mt-3 font-mono text-xs text-muted">a.k.a. left on read · 읽씹</p>
-      <p className="mt-6 text-[15px] md:text-lg">Join a group chat of 24 applicants. See who gets left on read.</p>
+      <p className="mt-6 text-[15px]">Join a group chat of 24 applicants. See who gets left on read.</p>
     </div>
   )
 }
