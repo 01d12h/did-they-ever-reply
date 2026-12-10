@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import confetti from 'canvas-confetti'
+import { Link } from 'react-router-dom'
+import { supabase, supabaseReady } from '../lib/supabase'
 import { JOBS, STAGES, simulate, type SimResult } from '../lib/sim'
 import { ensureSession, fetchStats, runLine, saveRun, useRunFeed, type Stats } from '../lib/runs'
 import { SIGNAL_LABEL, normalizePostingKey, postSignal, signalLine, useSignals, type SignalKind } from '../lib/signals'
@@ -239,6 +241,7 @@ export default function Phone() {
           </div>
         </section>
         <Feed feed={feed} />
+        <RoomLink />
       </Shell>
     )
   }
@@ -483,5 +486,20 @@ function Feed({ feed }: { feed: ReturnType<typeof useRunFeed> }) {
         ))}
       </ul>
     </section>
+  )
+}
+
+function RoomLink() {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!supabaseReady) return
+    supabase.from('rounds').select('status').order('created_at', { ascending: false }).limit(1).maybeSingle()
+      .then(({ data }) => setOpen(data?.status === 'recruiting'))
+  }, [])
+  return (
+    <Link to="/room" className="mt-6 flex items-center gap-2 font-mono text-xs underline">
+      {open && <span className="h-2 w-2 rounded-full bg-accent" />}
+      {open ? 'A live round is open → Join' : 'Live round with the room →'}
+    </Link>
   )
 }
