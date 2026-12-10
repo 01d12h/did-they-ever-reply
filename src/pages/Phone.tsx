@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import confetti from 'canvas-confetti'
-import { JOBS, STAGES, countsByDay, simulate, type SimResult } from '../lib/sim'
+import { JOBS, STAGES, simulate, type SimResult } from '../lib/sim'
 import { ensureSession, fetchStats, runLine, saveRun, useRunFeed, type Stats } from '../lib/runs'
+import { SIGNAL_LABEL, normalizePostingKey, postSignal, signalLine, useSignals, type SignalKind } from '../lib/signals'
 
 const MS_PER_DAY = 550
 const burst = (big = false) =>
@@ -75,6 +76,10 @@ export default function Phone() {
   const [stats, setStats] = useState<Stats | null>(null)
   const [coachLines, setCoachLines] = useState<Line[]>([])
   const feed = useRunFeed(6)
+  const postingKey = normalizePostingKey('', job.company, job.title)
+  const signals = useSignals(postingKey)
+  const [mySignal, setMySignal] = useState<{ kind: SignalKind; day: number } | null>(null)
+  const [signalError, setSignalError] = useState<string | null>(null)
   const threadEnd = useRef<HTMLDivElement>(null)
   const askedMoveOn = useRef(false)
 
@@ -170,6 +175,8 @@ export default function Phone() {
     setMovedOnDay(null)
     setFinished(false)
     setCoachLines([])
+    setMySignal(null)
+    setSignalError(null)
     askedMoveOn.current = false
     setSaveError(null)
     setRunning(true)
@@ -228,9 +235,18 @@ export default function Phone() {
     }
     lines.push(...coachLines)
     if (followDay != null) lines.push({ kind: 'me', day: followDay, text: 'Hi! Any update on my application?' })
+    for (const s of signals.live) lines.push({ kind: 'system', day: Math.min(s.day, day), text: signalLine(s.kind, s.day) })
+    if (mySignal) lines.push({ kind: 'me', day: mySignal.day, text: `${SIGNAL_LABEL[mySignal.kind]} · Day ${mySignal.day}` })
     lines.sort((a, b) => a.day - b.day)
   }
-  const counts = sim ? countsByDay(sim, Math.max(day, 0)) : [24]
+  const botHeard = sim
+    ? sim.candidates.filter((c) => !c.isUser && ((c.stageReached >= 1 && day >= STAGES[1].day) || (c.outcome === 'rejected' && c.outDay <= day))).length
+    : 0
+  async function sendSignal(kind: SignalKind) {
+    const d = Math.min(day, 45)
+    setMySignal({ kind, day: d })
+    setSignalError(await postSignal(postingKey, kind, d))
+  }
   const outcomeNow = sim && finished ? (movedOnDay != null ? 'moved_on' : sim.user.outcome) : null
 
   return (
@@ -241,7 +257,7 @@ export default function Phone() {
             <Avatar label={job.company} tone="ink" />
             <div className="min-w-0 flex-1">
               <div className="truncate font-semibold">{job.title}</div>
-              <div className="font-mono text-[11px] text-muted">24 people · {counts[counts.length - 1]} still in</div>
+              <div className="truncate font-mono text-[11px] text-muted">{job.code} · 24 applicants · {botHeard + signals.heardBack} heard back</div>
             </div>
             <span className="font-mono text-sm">D{Math.min(day, 45)}</span>
           </div>
@@ -278,6 +294,21 @@ export default function Phone() {
             )
           })}
           {running && !pause && <Silence day={day} />}
+
+          {!mySignal && (running || finished) && (
+            <div className="mt-4">
+              <div className="mb-1 font-mono text-[11px] text-muted">Tell the room · same job</div>
+              <div className="flex gap-2">
+                {(Object.keys(SIGNAL_LABEL) as SignalKind[]).map((k) => (
+                  <button key={k} onClick={() => sendSignal(k)} className="flex-1 rounded-[4px] border border-ink py-2 text-[13px]">
+                    {SIGNAL_LABEL[k]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {signalError && <p className="mt-2 font-mono text-[11px] text-accent">{signalError}</p>}
+          {signals.error && <p className="mt-2 font-mono text-[11px] text-accent">{signals.error}</p>}
 
           {pause === 'followup' && (
             <div className="mt-4 flex gap-2">
