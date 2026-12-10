@@ -371,7 +371,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 function About() {
   return (
     <aside className="hidden md:sticky md:top-10 md:mt-10 md:block md:max-w-md">
-      <p className="font-mono text-xs text-muted">Did they ever reply? · a.k.a. 읽씹</p>
+      <p className="font-mono text-xs text-muted">Your Recruiter Left You on Read · a.k.a. 읽씹</p>
       <h2 className="mt-4 font-display text-5xl leading-[0.95] tracking-[-0.03em]">You applied. They read it. Then nothing.</h2>
       <ol className="mt-8 space-y-4 text-[17px]">
         <li><span className="font-mono text-accent">01</span> Apply with 23 other applicants and watch 45 days of hiring in 30 seconds.</li>
@@ -391,8 +391,8 @@ function About() {
 function Hero() {
   return (
     <div className="pt-12">
-      <h1 className="font-display text-[clamp(48px,14vw,72px)] leading-[0.92] tracking-[-0.03em]">Did they ever reply?</h1>
-      <p className="mt-3 font-mono text-xs text-muted">a.k.a. left on read · 읽씹</p>
+      <h1 className="font-display text-[clamp(40px,11.5vw,64px)] leading-[0.92] tracking-[-0.03em]">Your recruiter left you on read.</h1>
+      <p className="mt-3 font-mono text-xs text-muted">Did they ever reply? · a.k.a. 읽씹</p>
       <p className="mt-6 text-[15px]">Join a group chat of 24 applicants. See who gets left on read.</p>
     </div>
   )
