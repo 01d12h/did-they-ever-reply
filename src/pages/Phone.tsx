@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import confetti from 'canvas-confetti'
 import { Link } from 'react-router-dom'
-import TopNav from '../components/TopNav'
+import Page, { btnPrimary, btnSecondary } from '../components/Page'
+import { Avatar, Bubble, CoachLine, type Line } from '../components/Chat'
 import { JOBS, STAGES, simulate, type SimResult } from '../lib/sim'
 import { ensureSession, fetchStats, runLine, saveRun, useRunFeed, type Stats } from '../lib/runs'
-import Blob from '../components/Blob'
-import { PERSONAS, PERSONA_LINES, personaOf, speaker } from '../lib/characters'
+import { PERSONA_LINES, speaker } from '../lib/characters'
 import { SIGNAL_LABEL, normalizePostingKey, postSignal, signalLine, useSignals, type SignalKind } from '../lib/signals'
 
 const MS_PER_DAY = 550
@@ -14,7 +14,6 @@ const burst = (big = false) =>
 
 type Mode = 'without' | 'with'
 type Pause = null | 'followup' | 'moveon'
-type Line = { kind: 'me' | 'them' | 'system' | 'coach' | 'bot'; day: number; text: string; who?: string }
 
 const REPLY_TEXT: Record<number, string> = {
   1: '@{n} free for a quick call?',
@@ -186,10 +185,11 @@ export default function Phone() {
 
   if (!name) {
     return (
-      <Shell>
-        <Hero />
-        <div className="mt-8 flex flex-col items-end" aria-hidden>
-          <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-accent px-4 py-3 text-lg text-white">Hi! Any update on my application?</div>
+      <Page>
+        <section className="flex min-h-[calc(100svh-49px)] flex-col justify-center py-10">
+        <h1 className="font-display text-[clamp(40px,11.5vw,64px)] leading-[0.92] tracking-[-0.03em] md:text-[96px]">Your recruiter left you on read.</h1>
+        <div className="mt-10 flex flex-col items-end" aria-hidden>
+          <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-accent px-4 py-3 text-lg text-white md:text-xl">Hi! Any update on my application?</div>
           <div className="mt-1 font-mono text-xs text-muted">Read · Day 24</div>
         </div>
         <form
@@ -209,15 +209,22 @@ export default function Phone() {
             aria-label="Your first name"
             className="min-w-0 flex-1 rounded-[4px] border border-ink bg-transparent px-3 py-3.5 text-base outline-none"
           />
-          <button className="rounded-[4px] bg-accent px-5 py-3.5 font-medium text-white">Try it</button>
+          <button className={btnPrimary}>Try it</button>
         </form>
-        <p className="mt-2 font-mono text-xs text-muted">30 seconds · you + 23 applicants</p>
-        <section className="mt-14" aria-hidden>
-          <Bubble line={{ kind: 'coach', day: 21, text: '3 weeks of silence usually means no. Move on.' }} />
+        <p className="mt-2 font-mono text-xs text-muted">30 seconds · 23 other applicants</p>
+        </section>
+        <section className="border-t border-ink pt-8" aria-hidden>
+          <CoachLine day={21} text="3 weeks of silence usually means no. Move on." />
           <div className="mt-5"><Big><span className="text-accent">24 days</span> saved</Big></div>
         </section>
+        <ol className="mt-12 space-y-3 border-t border-line pt-6 text-[15px]">
+          <li><span className="font-mono text-accent">01</span> Apply with 23 others. 45 days in 30 seconds.</li>
+          <li><span className="font-mono text-accent">02</span> Watch most of the chat get left on read.</li>
+          <li><span className="font-mono text-accent">03</span> Replay with a coach: wait, follow up once, move on.</li>
+        </ol>
         <Feed feed={feed} />
-      </Shell>
+        <p className="mt-8 font-mono text-[11px] text-muted">Built on Supabase: anonymous Auth, Postgres, a reply-time view, Realtime.</p>
+      </Page>
     )
   }
 
@@ -250,7 +257,7 @@ export default function Phone() {
   const outcomeNow = sim && finished ? (movedOnDay != null ? 'moved_on' : sim.user.outcome) : null
 
   return (
-    <Shell>
+    <Page>
       {day >= 0 && (
         <header className="sticky top-[49px] z-10 -mx-6 border-b border-line bg-paper/95 px-6 py-3 backdrop-blur">
           <div className="flex items-center gap-3">
@@ -343,35 +350,7 @@ export default function Phone() {
       )}
 
       <Feed feed={feed} />
-    </Shell>
-  )
-}
-
-function Shell({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-    <TopNav />
-    <div className="md:mx-auto md:flex md:max-w-6xl md:items-start md:justify-center md:gap-16 md:px-10">
-      <main className="mx-auto flex min-h-screen w-full max-w-md flex-col px-6 pb-10 md:mx-0 md:my-10 md:min-h-[880px] md:w-[430px] md:shrink-0 md:rounded-[44px] md:border-[10px] md:border-ink md:bg-paper">{children}</main>
-      <About />
-    </div>
-    </>
-  )
-}
-
-function About() {
-  return (
-    <aside className="hidden md:sticky md:top-10 md:mt-10 md:block md:max-w-md">
-      <p className="font-mono text-xs text-muted">Your Recruiter Left You on Read · a.k.a. 읽씹</p>
-      <h2 className="mt-4 font-display text-5xl leading-[0.95] tracking-[-0.03em]">You applied. They read it. Then nothing.</h2>
-      <ol className="mt-8 space-y-4 text-[17px]">
-        <li><span className="font-mono text-accent">01</span> Apply with 23 other applicants and watch 45 days of hiring in 30 seconds.</li>
-        <li><span className="font-mono text-accent">02</span> Most of the chat gets left on read. Nobody tells you.</li>
-        <li><span className="font-mono text-accent">03</span> Replay the same luck with a coach that knows when to wait, follow up once, or move on.</li>
-      </ol>
-      <p className="mt-8 border-t border-line pt-4 font-mono text-xs text-muted">Built on Supabase: anonymous Auth, Postgres, a reply-time view, Realtime.</p>
-      <Link to="/track" className="mt-8 block rounded-[4px] bg-accent px-6 py-4 text-center text-lg font-semibold text-white">Track your real application →</Link>
-    </aside>
+    </Page>
   )
 }
 
@@ -380,39 +359,6 @@ function Hero() {
     <div className="pt-12">
       <h1 className="font-display text-[clamp(40px,11.5vw,64px)] leading-[0.92] tracking-[-0.03em]">Your recruiter left you on read.</h1>
       <p className="mt-3 font-mono text-xs text-muted">Did they ever reply? · a.k.a. 읽씹</p>
-    </div>
-  )
-}
-
-function Avatar({ label, tone }: { label: string; tone: 'ink' | 'accent' | 'line' }) {
-  const bg = tone === 'ink' ? 'bg-ink text-paper' : tone === 'accent' ? 'bg-accent text-white' : 'bg-line text-ink'
-  return (
-    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full font-mono text-[11px] font-semibold uppercase ${bg}`}>
-      {label.slice(0, 2)}
-    </span>
-  )
-}
-
-function Bubble({ line }: { line: Line }) {
-  if (line.kind === 'me')
-    return (
-      <div className="flex justify-end">
-        <div className="max-w-[78%] rounded-2xl rounded-br-sm bg-accent px-3 py-2 text-[15px] text-white">{line.text}</div>
-      </div>
-    )
-  if (line.kind === 'system')
-    return <div className="text-center"><span className="rounded-full bg-line/60 px-3 py-1 font-mono text-[11px] text-muted">{line.text}</span></div>
-  const who = line.kind === 'them' ? 'Recruiter' : line.kind === 'coach' ? 'Coach' : (line.who ?? '')
-  const kind = line.kind === 'them' ? 'recruiter' : line.kind === 'coach' ? 'coach' : personaOf(who)
-  return (
-    <div className="flex gap-2">
-      <Blob kind={kind} />
-      <div className="min-w-0 flex-1">
-        <div className={`mb-0.5 text-[11px] ${line.kind === 'coach' ? 'text-accent' : 'text-muted'}`}>{who}{line.kind === 'bot' && <span className="opacity-70"> · {PERSONAS[personaOf(who)].tag}</span>}</div>
-        <div className={`inline-block max-w-[85%] rounded-2xl rounded-tl-sm px-3 py-2 text-[15px] ${line.kind === 'coach' ? 'border border-accent' : 'bg-line/60'}`}>
-          {line.text}
-        </div>
-      </div>
     </div>
   )
 }
@@ -456,11 +402,11 @@ function Result(p: {
       <p className="mt-4 text-[15px]">{ghosted}/{p.sim.candidates.length} never heard back.</p>
       {p.mode === 'without' && p.outcome === 'ghosted' && (
         <button onClick={p.onReplay} className="mt-6 w-full rounded-[4px] bg-accent py-4 text-lg font-medium text-white">
-          Replay with the app
+          Replay with coach
         </button>
       )}
-      <Link to="/track" className="mt-3 block w-full rounded-[4px] bg-ink py-4 text-center text-lg font-medium text-white">Track your real application →</Link>
-      <button onClick={p.onAgain} className="mt-3 w-full rounded-[4px] border border-ink py-3">Apply to another job</button>
+      <Link to="/track?from=demo" className={`mt-3 w-full text-lg ${p.mode === 'without' && p.outcome === 'ghosted' ? btnSecondary : btnPrimary}`}>Track your job →</Link>
+      <button onClick={p.onAgain} className="mt-3 w-full py-2 font-mono text-xs text-muted underline">Try another job</button>
     </div>
   )
 }
