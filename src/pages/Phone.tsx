@@ -214,6 +214,7 @@ export default function Phone() {
         <div className="mt-10 space-y-3" aria-hidden>
           <Bubble line={{ kind: 'bot', day: 3, who: 'jay', text: 'anyone heard back?' }} />
           <Bubble line={{ kind: 'system', day: 9, text: '14 people left on read' }} />
+          <Bubble line={{ kind: 'system', day: 11, text: 'Someone heard back · Day 11' }} />
           <Bubble line={{ kind: 'coach', day: 14, text: '2 weeks quiet. One follow-up is fair.' }} />
         </div>
         <Feed feed={feed} />
