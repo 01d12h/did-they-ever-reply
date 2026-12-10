@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import confetti from 'canvas-confetti'
 import { Link } from 'react-router-dom'
+import TopNav from '../components/TopNav'
 import { supabase, supabaseReady } from '../lib/supabase'
 import { JOBS, STAGES, simulate, type SimResult } from '../lib/sim'
 import { ensureSession, fetchStats, runLine, saveRun, useRunFeed, type Stats } from '../lib/runs'
@@ -51,7 +52,7 @@ function ghostSeed() {
 
 const REJECT_TEXT = 'Thanks, but we went with someone else.'
 
-export default function Phone() {
+export default function Phone({ framed = true }: { framed?: boolean }) {
   const [name, setName] = useState(() => localStorage.getItem('dtr_name') ?? '')
   const [draft, setDraft] = useState('')
   const [jobIdx, setJobIdx] = useState(() => Math.floor(Math.random() * JOBS.length))
@@ -186,7 +187,7 @@ export default function Phone() {
 
   if (!name) {
     return (
-      <Shell>
+      <Shell framed={framed}>
         <Hero />
         <div className="mt-8 flex flex-col items-end" aria-hidden>
           <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-accent px-4 py-3 text-lg text-white">Hi! Any update on my application?</div>
@@ -252,9 +253,9 @@ export default function Phone() {
   const outcomeNow = sim && finished ? (movedOnDay != null ? 'moved_on' : sim.user.outcome) : null
 
   return (
-    <Shell>
+    <Shell framed={framed}>
       {day >= 0 && (
-        <header className="sticky top-0 z-10 -mx-6 border-b border-line bg-paper/95 px-6 py-3 backdrop-blur">
+        <header className="sticky top-11 z-10 -mx-6 border-b border-line bg-paper/95 px-6 py-3 backdrop-blur">
           <div className="flex items-center gap-3">
             <Avatar label={job.company} tone="ink" />
             <div className="min-w-0 flex-1">
@@ -350,12 +351,22 @@ export default function Phone() {
   )
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, framed }: { children: React.ReactNode; framed: boolean }) {
+  if (!framed)
+    return (
+      <>
+        <TopNav />
+        <main className="mx-auto flex min-h-screen w-full max-w-md flex-col px-6 pb-10">{children}</main>
+      </>
+    )
   return (
+    <>
+    <TopNav />
     <div className="md:mx-auto md:flex md:max-w-6xl md:items-start md:justify-center md:gap-16 md:px-10">
       <main className="mx-auto flex min-h-screen w-full max-w-md flex-col px-6 pb-10 md:mx-0 md:my-10 md:min-h-[880px] md:w-[430px] md:shrink-0 md:rounded-[44px] md:border-[10px] md:border-ink md:bg-paper">{children}</main>
       <About />
     </div>
+    </>
   )
 }
 
@@ -370,7 +381,8 @@ function About() {
         <li><span className="font-mono text-accent">03</span> Replay the same luck with a coach that knows when to wait, follow up once, or move on.</li>
       </ol>
       <p className="mt-8 border-t border-line pt-4 font-mono text-xs text-muted">Built on Supabase: anonymous Auth, Postgres, a reply-time view, Realtime.</p>
-      <div className="mt-6 flex gap-3">
+      <Link to="/play" className="mt-8 block rounded-[4px] bg-accent px-6 py-4 text-center text-lg font-semibold text-white">Try it full screen →</Link>
+      <div className="mt-4 flex flex-wrap gap-3">
         <Link to="/screen" className="rounded-[4px] bg-ink px-4 py-3 text-sm font-semibold text-white">Open the big-screen view →</Link>
         <Link to="/room" className="rounded-[4px] border border-ink px-4 py-3 text-sm font-semibold">Live round</Link>
         <Link to="/track" className="rounded-[4px] border border-ink px-4 py-3 text-sm font-semibold">Track a real application</Link>
