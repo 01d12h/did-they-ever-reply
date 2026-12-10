@@ -188,8 +188,12 @@ export default function Phone() {
     return (
       <Shell>
         <Hero />
+        <div className="mt-8 flex flex-col items-end" aria-hidden>
+          <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-accent px-4 py-3 text-lg text-white">Hi! Any update on my application?</div>
+          <div className="mt-1 font-mono text-xs text-muted">Read · Day 24</div>
+        </div>
         <form
-          className="mt-8 flex gap-2"
+          className="mt-10 flex gap-2"
           onSubmit={(e) => {
             e.preventDefault()
             const v = draft.trim().slice(0, 24) // cut-ok: nickname column max 24
@@ -205,28 +209,15 @@ export default function Phone() {
             aria-label="Your first name"
             className="min-w-0 flex-1 rounded-[4px] border border-ink bg-transparent px-3 py-3.5 text-base outline-none"
           />
-          <button className="rounded-[4px] bg-accent px-5 py-3.5 font-medium text-white">Start</button>
+          <button className="rounded-[4px] bg-accent px-5 py-3.5 font-medium text-white">Try it</button>
         </form>
-        <TrackLink />
-        <section className="mt-12 border-t border-ink pt-4" aria-hidden>
-          <div className="mb-4 text-lg font-semibold">Without the app</div>
-          <div className="space-y-3">
-            <Bubble line={{ kind: 'bot', day: 3, who: speaker('optimist', ['mina', 'jay', 'priya', 'omar', 'lucas', 'hana', 'theo']), text: 'no news is good news!' }} />
-            <Bubble line={{ kind: 'system', day: 9, text: '14 people left on read' }} />
-            <Bubble line={{ kind: 'system', day: 11, text: 'Someone heard back · Day 11' }} />
-          </div>
-          <div className="mt-5"><Big>45 days. Nothing.</Big></div>
-        </section>
-        <section className="mt-12 border-t border-ink pt-4" aria-hidden>
-          <div className="mb-4 text-lg font-semibold text-accent">Same job, with the app</div>
-          <div className="space-y-3">
-            <Bubble line={{ kind: 'coach', day: 14, text: '2 weeks quiet. One follow-up is fair.' }} />
-            <Bubble line={{ kind: 'coach', day: 21, text: "3 weeks quiet usually means no. Move on?" }} />
-          </div>
+        <p className="mt-2 font-mono text-xs text-muted">30 seconds · you + 23 applicants</p>
+        <section className="mt-14" aria-hidden>
+          <Bubble line={{ kind: 'coach', day: 21, text: '3 weeks of silence usually means no. Move on.' }} />
           <div className="mt-5"><Big><span className="text-accent">24 days</span> saved</Big></div>
-          <p className="mt-2 font-mono text-xs text-muted">Moved on at Day 21 instead of waiting 45.</p>
         </section>
         <Feed feed={feed} />
+        <TrackLink />
         <RoomLink />
       </Shell>
     )
@@ -393,7 +384,6 @@ function Hero() {
     <div className="pt-12">
       <h1 className="font-display text-[clamp(40px,11.5vw,64px)] leading-[0.92] tracking-[-0.03em]">Your recruiter left you on read.</h1>
       <p className="mt-3 font-mono text-xs text-muted">Did they ever reply? · a.k.a. 읽씹</p>
-      <p className="mt-6 text-[15px]">Join a group chat of 24 applicants. See who gets left on read.</p>
     </div>
   )
 }
