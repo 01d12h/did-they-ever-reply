@@ -187,7 +187,7 @@ export default function Phone() {
   if (!name) {
     return (
       <Page wide>
-        <section className="grid min-h-[calc(100svh-49px)] content-start gap-12 pt-8 pb-12 md:grid-cols-[1fr_380px] md:content-center md:items-center md:pt-6">
+        <section className="grid min-h-[calc(100svh-49px)] content-start gap-12 pt-8 pb-12 md:grid-cols-[1fr_320px] md:content-center md:items-center md:pt-6">
         <div>
         <h1 className="font-display text-[clamp(40px,11.5vw,64px)] leading-[0.92] tracking-[-0.03em] md:text-[80px]">Your recruiter left you on read.</h1>
         <p className="mt-4 text-lg md:text-xl">See who else heard back. Know when to move on.</p>
@@ -220,7 +220,9 @@ export default function Phone() {
         </form>
         </div>
         <div className="hidden md:block" aria-hidden>
-          <div className="rounded-[44px] border-[10px] border-ink bg-paper px-5 py-6">
+          <div className="mx-auto flex aspect-[9/19] w-[300px] flex-col rounded-[48px] border-[10px] border-ink bg-paper px-4 pb-6 pt-3 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.35)]">
+            <div className="mx-auto mb-4 h-5 w-24 rounded-full bg-ink" />
+            <div className="mb-auto border-b border-line pb-2 text-center font-mono text-[11px] text-muted">Junior Vibe Coder</div>
             <div className="space-y-4">
               <Bubble line={{ kind: 'system', day: 9, text: '14 left on read' }} />
               <Bubble line={{ kind: 'system', day: 21, text: '3 heard back · Day 21' }} />
