@@ -1,13 +1,14 @@
-// /track: track one real application. The room key is company + role, so the same job from any job board lands in one chat.
+// /track: the real app. Name, my applications, add one, and one group chat per company + role.
 import { useEffect, useMemo, useState } from 'react'
-import TopNav from '../components/TopNav'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import Page, { btnPrimary, btnSecondary } from '../components/Page'
+import { Bubble, CoachLine, SignalLine } from '../components/Chat'
 import { supabase, supabaseReady } from '../lib/supabase'
 import { ensureSession } from '../lib/runs'
-import { SIGNAL_LABEL, normalizePostingKey, postSignal, signalLine, useSignals, type Signal, type SignalKind } from '../lib/signals'
+import { normalizePostingKey, postSignal, useSignals, type Signal, type SignalKind } from '../lib/signals'
 
 type Job = { key: string; url: string; company: string; title: string; applied: string }
-const STORE = 'dtr_track'
+const STORE = 'dtr_jobs'
 const today = () => new Date().toLocaleDateString('en-CA') // yyyy-mm-dd, local
 
 function daysSince(applied: string) {
@@ -105,162 +106,232 @@ function useCompanyRooms(company: string, title: string) {
   return { rooms, error }
 }
 
-function coach(n: number, j: Job) {
-  if (n < 7) return { text: `Day ${n}. Silence this early is normal. Nothing to do yet.`, followUp: false, moveOn: false }
-  if (n < 14) return { text: `Day ${n}. ${j.company || 'They'} may still be reviewing. Give it until Day 14.`, followUp: false, moveOn: false }
-  if (n < 21) return { text: `Day ${n}. Two weeks quiet. One short follow-up is fair now.`, followUp: true, moveOn: false }
-  return { text: `Day ${n}. Three weeks quiet usually means no. Move on and keep an eye on this room.`, followUp: false, moveOn: true }
+function coach(n: number) {
+  if (n < 7) return { text: 'Silence this early is normal.', followUp: false, moveOn: false }
+  if (n < 14) return { text: 'Still in review time. Wait until Day 14.', followUp: false, moveOn: false }
+  if (n < 21) return { text: 'Two weeks quiet. One follow-up is fair.', followUp: true, moveOn: false }
+  return { text: 'Three weeks quiet usually means no. Move on.', followUp: false, moveOn: true }
 }
 
 function followUpText(j: Job) {
-  return `Hi! I applied for the ${j.title || 'role'} position${j.company ? ` at ${j.company}` : ''} and wanted to check in. I'm still very interested and happy to share anything else you need. Thanks!`
+  return `Hi! I applied for the ${j.title} position at ${j.company} and wanted to check in. I'm still very interested. Thanks!`
 }
 
-function loadSaved(): Job | null {
+function loadJobs(): Job[] {
   try {
-    const j = JSON.parse(localStorage.getItem(STORE) ?? 'null') as Job | null
-    return j && j.key.includes('|') ? j : null // drop rooms saved under the old link-based key
-  } catch { return null }
+    const list = JSON.parse(localStorage.getItem(STORE) ?? '[]') as Job[]
+    const old = JSON.parse(localStorage.getItem('dtr_track') ?? 'null') as Job | null // single job saved by the first version
+    if (old?.key?.includes('|') && !list.some((j) => j.key === old.key)) list.unshift(old)
+    return list.filter((j) => j?.key?.includes('|'))
+  } catch { return [] }
 }
+const saveJobs = (jobs: Job[]) => localStorage.setItem(STORE, JSON.stringify(jobs))
+
+// Distinct people per room key, for the list.
+function usePeople(keys: string[]) {
+  const [people, setPeople] = useState<Record<string, number>>({})
+  const sig = keys.join('\n')
+  useEffect(() => {
+    if (!supabaseReady || !sig) return
+    supabase.from('signals').select('posting_key, user_id').in('posting_key', sig.split('\n')).limit(1000) // cut-ok: list counts only
+      .then(({ data }) => {
+        const by: Record<string, Set<string>> = {}
+        for (const r of data ?? []) (by[r.posting_key] ??= new Set()).add(r.user_id)
+        setPeople(Object.fromEntries(Object.entries(by).map(([k, s]) => [k, s.size])))
+      })
+  }, [sig])
+  return people
+}
+
+const input = 'mt-1 w-full rounded-[4px] border border-ink bg-white px-3 py-3 text-base text-ink outline-none'
+const label = 'block font-mono text-[11px] text-muted'
 
 export default function Track() {
   const [params, setParams] = useSearchParams()
+  const fromDemo = params.get('from') === 'demo'
   const sharedC = params.get('c') ?? ''
   const sharedT = params.get('t') ?? ''
-  const shared = sharedC && sharedT ? roomKey(sharedC, sharedT) : null
-  const [job, setJob] = useState<Job | null>(() => {
-    const saved = loadSaved()
-    if (shared) return saved?.key === shared ? saved : null
-    return saved
+  const [name, setName] = useState(() => localStorage.getItem('dtr_name') ?? '')
+  const [draft, setDraft] = useState('')
+  const [jobs, setJobs] = useState<Job[]>(loadJobs)
+  const [open, setOpen] = useState<string | 'add' | null>(() => {
+    if (sharedC && sharedT) {
+      const k = roomKey(sharedC, sharedT)
+      return loadJobs().some((j) => j.key === k) ? k : 'add'
+    }
+    return fromDemo ? 'add' : null
   })
-  const [form, setForm] = useState({ url: '', company: sharedC, title: sharedT, applied: today() })
   const [err, setErr] = useState<string | null>(null)
 
   useEffect(() => { ensureSession().then((e) => e && setErr(`Sign-in: ${e}`)) }, [])
+
+  function addJob(j: Job) {
+    const next = [j, ...jobs.filter((x) => x.key !== j.key)]
+    setJobs(next)
+    saveJobs(next)
+    setOpen(j.key)
+    setParams({ c: j.company, t: j.title }, { replace: true })
+  }
+
+  function go(to: string | 'add' | null) {
+    setOpen(to)
+    setErr(null)
+    if (to === null) setParams({}, { replace: true })
+    else if (to !== 'add') {
+      const j = jobs.find((x) => x.key === to)
+      if (j) setParams({ c: j.company, t: j.title }, { replace: true })
+    }
+  }
+
+  const errLine = err && <p className="mt-3 font-mono text-xs text-accent">{err}</p>
+
+  if (!name) {
+    return (
+      <Page>
+        {errLine}
+        <form className="mt-10" onSubmit={(e) => { e.preventDefault(); const v = draft.trim().slice(0, 20); if (!v) return; localStorage.setItem('dtr_name', v); setName(v) }}>
+          <h1 className="font-display text-[clamp(40px,12vw,64px)] leading-[0.92] tracking-[-0.04em]">What should we call you?</h1>
+          <input aria-label="Your name" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={20} autoFocus className={`${input} mt-6`} />
+          <button className={`${btnPrimary} mt-4 w-full`}>Continue</button>
+        </form>
+      </Page>
+    )
+  }
+
+  const job = jobs.find((j) => j.key === open)
+  if (job) return <Page>{errLine}<TrackRoom job={job} onBack={() => go(null)} /></Page>
+  if (open === 'add') {
+    return (
+      <Page>
+        {errLine}
+        <AddJob fromDemo={fromDemo} initial={{ company: sharedC, title: sharedT }} onAdd={addJob} onCancel={jobs.length ? () => go(null) : undefined} setErr={setErr} />
+      </Page>
+    )
+  }
+  return <Page>{errLine}<MyJobs name={name} jobs={jobs} onOpen={go} /></Page>
+}
+
+function MyJobs({ name, jobs, onOpen }: { name: string; jobs: Job[]; onOpen: (k: string | 'add') => void }) {
+  const people = usePeople(jobs.map((j) => j.key))
+  return (
+    <div className="mt-8">
+      <h1 className="font-display text-[clamp(40px,12vw,64px)] leading-[0.92] tracking-[-0.04em]">Hi {name}</h1>
+      <p className="mt-2 font-mono text-xs text-muted">{jobs.length} {jobs.length === 1 ? 'application' : 'applications'}</p>
+      {jobs.length > 0 && (
+        <ul className="mt-6 divide-y divide-line border-y border-line">
+          {jobs.map((j) => {
+            const n = daysSince(j.applied)
+            const p = people[j.key] ?? 0
+            return (
+              <li key={j.key}>
+                <button onClick={() => onOpen(j.key)} className="grid w-full grid-cols-[1fr_auto] items-center gap-3 py-4 text-left">
+                  <span className="min-w-0">
+                    <span className="block truncate text-[16px] font-semibold">{j.company}</span>
+                    <span className="block truncate text-[14px] text-muted">{j.title}</span>
+                  </span>
+                  <span className="text-right font-mono text-xs">
+                    <span className={`block ${n >= 21 ? 'text-accent' : ''}`}>Day {n}</span>
+                    <span className="block text-muted">{p} {p === 1 ? 'person' : 'people'}</span>
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <button onClick={() => onOpen('add')} className={`${btnPrimary} mt-6 w-full`}>+ Add job</button>
+    </div>
+  )
+}
+
+function AddJob({ fromDemo, initial, onAdd, onCancel, setErr }: {
+  fromDemo: boolean; initial: { company: string; title: string }; onAdd: (j: Job) => void; onCancel?: () => void; setErr: (e: string | null) => void
+}) {
+  const [form, setForm] = useState({ url: '', company: initial.company, title: initial.title, applied: today() })
+  const { rooms, error: roomsErr } = useCompanyRooms(form.company, form.title)
+  const best = rooms[0] && rooms[0].score >= 0.5 ? rooms[0] : null
+  const [opening, setOpening] = useState(false)
 
   function onUrl(url: string) {
     const g = guessFromUrl(url)
     setForm((f) => ({ ...f, url, company: g.company || f.company, title: g.title || f.title }))
   }
-
-  const { rooms, error: roomsErr } = useCompanyRooms(form.company, form.title)
-  const best = rooms[0] && rooms[0].score >= 0.5 ? rooms[0] : null
-  const [opening, setOpening] = useState(false)
-
-  function enter(key: string, title: string) {
-    const company = form.company.trim()
-    const j: Job = { key, url: form.url.trim(), company, title, applied: form.applied || today() }
-    localStorage.setItem(STORE, JSON.stringify(j))
-    setJob(j)
-    setErr(null)
-    setParams({ c: company, t: title }, { replace: true })
-  }
-
   function valid() {
     if (normName(form.company) && normName(form.title)) return true
-    setErr('Add the company and the role. That is what puts you in the right chat.')
+    setErr('Add the company and the role.')
     return false
   }
+  const job = (key: string, title: string): Job => ({ key, url: form.url.trim(), company: form.company.trim(), title, applied: form.applied || today() })
 
-  // Open a new chat: the first signal (still nothing, day N) makes it show up for the next person.
-  async function openNew(e?: React.FormEvent) {
-    e?.preventDefault()
+  async function openNew() {
     if (!valid()) return
-    if (best && e) { enter(best.key, best.title); return } // Enter key joins the suggested chat
     setOpening(true)
     const title = form.title.trim()
     const key = roomKey(form.company, title)
     const er = await postSignal(key, 'still_nothing', daysSince(form.applied || today()))
     setOpening(false)
     if (er) { setErr(`Could not open the chat: ${er}`); return }
-    enter(key, title)
+    onAdd(job(key, title))
   }
 
-  const shell = (body: React.ReactNode) => (
-    <>
-    <TopNav />
-    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col px-5 pb-10 pt-8 md:max-w-xl">
-      <div className="flex items-baseline justify-between font-mono text-[11px] text-muted">
-        <span>TRACK A REAL ONE</span>
-        <Link to="/" className="underline">Solo run →</Link>
+  return (
+    <form className="mt-8" onSubmit={(e) => { e.preventDefault(); if (best) { if (valid()) onAdd(job(best.key, best.title)) } else openNew() }}>
+      <p className="font-mono text-xs text-muted">{fromDemo ? 'That was practice. Now add a job you really applied to.' : 'Same job, any site, one chat.'}</p>
+      <label className={`${label} mt-5`}>Job link
+        <input type="url" inputMode="url" placeholder="https://" value={form.url} onChange={(e) => onUrl(e.target.value)} className={input} />
+      </label>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <label className={label}>Company
+          <input required value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} maxLength={60} className={input} />
+        </label>
+        <label className={label}>Role
+          <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={80} className={input} />
+        </label>
       </div>
-      {err && <p className="mt-3 font-mono text-xs text-accent">{err}</p>}
-      {body}
-    </main>
-    </>
-  )
-
-  if (!job) {
-    const input = 'mt-1 w-full rounded-[4px] border border-ink bg-white px-3 py-3 text-base text-ink outline-none'
-    return shell(
-      <form onSubmit={openNew} className="mt-8">
-        <h1 className="font-display text-[clamp(44px,13vw,72px)] leading-[0.92] tracking-[-0.04em]">Did they ever reply?</h1>
-        <p className="mt-3 text-[15px] text-muted">
-          {shared ? `Joining the chat for ${sharedT} at ${sharedC}. When did you apply?` : 'Paste the job link from anywhere. Everyone who applied to the same job shares one quiet chat.'}
-        </p>
-        <label className="mt-6 block font-mono text-xs text-muted">Job posting link{shared ? ' (optional)' : ''}
-          <input type="url" inputMode="url" placeholder="https://…" value={form.url} onChange={(e) => onUrl(e.target.value)} className={input} />
-        </label>
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <label className="block font-mono text-xs text-muted">Company
-            <input required value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} maxLength={60} className={input} />
-          </label>
-          <label className="block font-mono text-xs text-muted">Role
-            <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={80} className={input} />
-          </label>
-        </div>
-        <label className="mt-4 block font-mono text-xs text-muted">Applied on
-          <input type="date" max={today()} value={form.applied} onChange={(e) => setForm({ ...form, applied: e.target.value })} className={input} />
-        </label>
-        {roomsErr && <p className="mt-3 font-mono text-xs text-accent">{roomsErr}</p>}
-        {best && (
-          <button type="button" onClick={() => valid() && enter(best.key, best.title)}
-            className="mt-6 w-full rounded-[4px] bg-accent px-3 py-4 text-left text-white">
-            <span className="block font-mono text-[11px] opacity-80">CLOSEST OPEN CHAT</span>
-            <span className="text-lg font-semibold">Join: {form.company.trim()} · {best.title}</span>
-            <span className="font-mono text-xs"> ({best.people} {best.people === 1 ? 'person' : 'people'})</span>
-          </button>
-        )}
-        <button type="button" disabled={opening} onClick={() => openNew()}
-          className={`mt-3 w-full rounded-[4px] py-4 text-lg font-semibold disabled:opacity-50 ${best ? 'border border-ink' : 'mt-6 bg-accent text-white'}`}>
-          {opening ? 'Opening…' : 'Open a new chat for this job'}
+      <label className={`${label} mt-3`}>Applied on
+        <input type="date" max={today()} value={form.applied} onChange={(e) => setForm({ ...form, applied: e.target.value })} className={input} />
+      </label>
+      {roomsErr && <p className="mt-3 font-mono text-xs text-accent">{roomsErr}</p>}
+      {best && (
+        <button type="button" onClick={() => valid() && onAdd(job(best.key, best.title))} className={`${btnPrimary} mt-6 w-full flex-col items-start text-left`}>
+          <span className="text-[16px]">Join this chat</span>
+          <span className="font-mono text-xs font-normal opacity-90">{best.title} · {best.people} {best.people === 1 ? 'person' : 'people'}</span>
         </button>
-        {rooms.length > (best ? 1 : 0) && (
-          <div className="mt-6">
-            <p className="font-mono text-[11px] text-muted">OTHER OPEN CHATS AT {form.company.trim().toUpperCase()}</p>
-            <ul className="mt-2 divide-y divide-line border-y border-line">
-              {rooms.filter((r) => r !== best).slice(0, 8).map((r) => (
-                <li key={r.key}>
-                  <button type="button" onClick={() => valid() && enter(r.key, r.title)} className="flex w-full justify-between py-3 text-left text-[15px]">
-                    <span>{r.title}</span><span className="font-mono text-xs text-muted">{r.people} {r.people === 1 ? 'person' : 'people'} →</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        <p className="mt-3 font-mono text-[11px] text-muted">Matched by company + role, so LinkedIn and Indeed links for the same job land in one chat.</p>
-      </form>,
-    )
-  }
-
-  return shell(<TrackRoom job={job} onReset={() => { localStorage.removeItem(STORE); setJob(null); setParams({}, { replace: true }) }} />)
+      )}
+      <button type="button" disabled={opening} onClick={openNew} className={`${best ? btnSecondary : btnPrimary} mt-3 w-full disabled:opacity-50`}>
+        {opening ? 'Opening…' : 'Open new chat'}
+      </button>
+      {rooms.length > (best ? 1 : 0) && (
+        <ul className="mt-5 divide-y divide-line border-y border-line">
+          {rooms.filter((r) => r !== best).slice(0, 6).map((r) => (
+            <li key={r.key}>
+              <button type="button" onClick={() => valid() && onAdd(job(r.key, r.title))} className="flex w-full justify-between py-3 text-left text-[15px]">
+                <span>{r.title}</span><span className="font-mono text-xs text-muted">{r.people} →</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {onCancel && <button type="button" onClick={onCancel} className="mt-6 font-mono text-xs text-muted underline">Back</button>}
+    </form>
+  )
 }
 
-function TrackRoom({ job, onReset }: { job: Job; onReset: () => void }) {
+function TrackRoom({ job, onBack }: { job: Job; onBack: () => void }) {
   const n = daysSince(job.applied)
-  const c = coach(n, job)
+  const c = coach(n)
   const { heardBack, error } = useSignals(job.key)
   const [history, setHistory] = useState<Signal[]>([])
+  const [me, setMe] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [histErr, setHistErr] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
 
   useEffect(() => {
     if (!supabaseReady) return
+    supabase.auth.getSession().then(({ data }) => setMe(data.session?.user.id ?? null))
     supabase.from('signals').select('*').eq('posting_key', job.key).order('created_at', { ascending: true }).limit(50) // cut-ok: room shows the latest 50
       .then(({ data, error }) => { if (error) setHistErr(`Signals error: ${error.message}`); else setHistory((h) => [...(data as Signal[]), ...h]) })
-    // own subscription: includes my own posts from other tabs/devices (useSignals skips those)
     const ch = supabase
       .channel(`track_${Math.random().toString(36).slice(2)}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'signals' }, (p) => {
@@ -275,77 +346,57 @@ function TrackRoom({ job, onReset }: { job: Job; onReset: () => void }) {
     const seen = new Set<string>()
     return history.filter((s) => (seen.has(s.id) ? false : (seen.add(s.id), true)))
   }, [history])
-  const people = new Set(all.map((s) => s.user_id)).size
-
+  const users = [...new Set(all.map((s) => s.user_id))]
   const roomUrl = `${window.location.origin}/track?${new URLSearchParams({ c: job.company, t: job.title })}`
+  const SAY: Record<SignalKind, string> = { heard_back: 'I heard back!', rejected: 'Got a rejection.', still_nothing: 'Still nothing.' }
 
   async function copy(text: string, done: string) {
-    try { await navigator.clipboard.writeText(text); setMsg(done) } catch { setMsg(`Copy failed. Select it: ${text}`) }
+    try { await navigator.clipboard.writeText(text); setMsg(done) } catch { setMsg(text) }
   }
-
   async function send(kind: SignalKind) {
     setSending(true)
     const e = await postSignal(job.key, kind, n)
-    if (e) setMsg(e)
-    else setMsg('Posted to the room.')
+    setMsg(e)
     setSending(false)
   }
 
   return (
-    <>
-      <div className="mt-6">
-        <p className="text-[15px] font-semibold">{job.company} · {job.title}</p>
-        <p className="font-mono text-[11px] text-muted">{people} {people === 1 ? 'person has' : 'people have'} posted here · {heardBack} heard back</p>
-        <h1 className="mt-3 font-display text-[clamp(56px,18vw,96px)] leading-[0.9] tracking-[-0.04em]">Day {n}</h1>
-        <p className="font-mono text-sm">since you applied</p>
-      </div>
-
-      <div className="mt-6 flex flex-col items-end">
-        <div className="max-w-[85%] rounded-[4px] border border-ink px-3 py-2 text-[15px]">Applied: {job.title || 'this role'}{job.company ? `, ${job.company}` : ''}</div>
-        <div className="mt-1 font-mono text-[11px] text-muted">Delivered · Day 0</div>
-      </div>
-
-      <div className="mt-6 border-l-2 border-accent py-1 pl-3 text-[15px]">
-        <span className="font-mono text-[11px] text-accent">COACH · DAY {n}</span> {c.text}
-      </div>
-      {c.followUp && (
-        <div className="mt-3 rounded-[4px] border border-line bg-white p-3 text-[14px]">
-          <p>{followUpText(job)}</p>
-          <button onClick={() => copy(followUpText(job), 'Follow-up copied.')} className="mt-3 rounded-[4px] border border-ink px-3 py-2 font-mono text-xs">Copy follow-up</button>
+    <div className="mt-6 flex flex-1 flex-col">
+      <header className="flex items-start justify-between gap-3 border-b border-line pb-3">
+        <div className="min-w-0">
+          <p className="truncate text-[16px] font-semibold">{job.company} · {job.title}</p>
+          <p className="font-mono text-[11px] text-muted">{users.length} {users.length === 1 ? 'person' : 'people'} · {heardBack} heard back</p>
         </div>
-      )}
-      {c.moveOn && (
-        <button onClick={onReset} className="mt-3 w-full rounded-[4px] border border-ink py-3 font-semibold">Move on · track another</button>
-      )}
+        <p className="shrink-0 font-display text-[40px] leading-none tracking-[-0.03em]">Day {n}</p>
+      </header>
 
-      <section className="mt-10 border-t border-ink pt-4">
-        <div className="flex items-baseline justify-between font-mono text-[11px]">
-          <span>SAME-JOB SIGNALS</span>
-          <span className="text-muted">{people} {people === 1 ? 'person' : 'people'} · {heardBack} heard back</span>
-        </div>
-        {(error || histErr) && <p className="mt-2 font-mono text-xs text-accent">{error || histErr}</p>}
-        {all.length === 0 ? (
-          <p className="mt-4 text-[15px] text-muted">No one else has posted for this job yet. Share the link.</p>
-        ) : (
-          <ul className="mt-3 space-y-2">
-            {all.map((s) => (
-              <li key={s.id} className={`text-center font-mono text-xs ${s.kind === 'heard_back' ? 'text-accent' : 'text-muted'}`}>— {signalLine(s.kind, s.day)} —</li>
-            ))}
-          </ul>
+      <div className="mt-4 space-y-3">
+        <Bubble line={{ kind: 'me', day: 0, text: `Applied: ${job.title}` }} />
+        {(error || histErr) && <p className="font-mono text-xs text-accent">{error || histErr}</p>}
+        {all.length === 0 && <SignalLine text="No one else here yet" />}
+        {all.map((s) =>
+          s.user_id === me
+            ? <Bubble key={s.id} line={{ kind: 'me', day: s.day, text: `${SAY[s.kind]} Day ${s.day}` }} />
+            : <Bubble key={s.id} line={{ kind: 'bot', day: s.day, who: `Applicant ${users.indexOf(s.user_id) + 1}`, text: `${SAY[s.kind]} Day ${s.day}` }} />,
         )}
-        <div className="mt-5 grid grid-cols-3 gap-2">
-          {(['heard_back', 'rejected', 'still_nothing'] as SignalKind[]).map((k) => (
-            <button key={k} disabled={sending} onClick={() => send(k)}
-              className={`rounded-[4px] border px-2 py-3 font-mono text-xs disabled:opacity-40 ${k === 'heard_back' ? 'border-accent bg-accent text-white' : 'border-ink'}`}>
-              {SIGNAL_LABEL[k]}
-            </button>
-          ))}
-        </div>
-        <button onClick={() => copy(roomUrl, 'Room link copied.')} className="mt-3 w-full rounded-[4px] border border-ink py-3 font-mono text-sm">Copy room link</button>
-        {msg && <p className="mt-2 font-mono text-xs text-muted">{msg}</p>}
-      </section>
+        <CoachLine day={n} text={`Day ${n}. ${c.text}`} />
+        {c.followUp && <button onClick={() => copy(followUpText(job), 'Follow-up copied')} className={`${btnSecondary} ml-10`}>Copy follow-up</button>}
+      </div>
 
-      <button onClick={onReset} className="mt-8 self-start font-mono text-xs text-muted underline">Track a different job</button>
-    </>
+      <div className="mt-6 grid grid-cols-3 gap-2">
+        {(['heard_back', 'rejected', 'still_nothing'] as SignalKind[]).map((k) => (
+          <button key={k} disabled={sending} onClick={() => send(k)}
+            className={`${k === 'heard_back' ? btnPrimary : btnSecondary} px-2 text-sm disabled:opacity-40`}>
+            {k === 'heard_back' ? 'Heard back' : k === 'rejected' ? 'Rejected' : 'Still nothing'}
+          </button>
+        ))}
+      </div>
+      <button onClick={() => copy(roomUrl, 'Link copied')} className={`${btnSecondary} mt-2 w-full`}>Share chat</button>
+      {msg && <p className="mt-2 font-mono text-xs text-muted">{msg}</p>}
+      <div className="mt-6 flex justify-between font-mono text-xs text-muted">
+        <button onClick={onBack} className="underline">My applications</button>
+        {c.moveOn && <span>Moved on? Add the next one.</span>}
+      </div>
+    </div>
   )
 }
