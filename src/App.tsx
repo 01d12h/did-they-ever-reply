@@ -9,7 +9,6 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Phone />} />
-        <Route path="/play" element={<Phone framed={false} />} />
         <Route path="/screen" element={<Screen />} />
         <Route path="/room" element={<Room />} />
         <Route path="/track" element={<Track />} />

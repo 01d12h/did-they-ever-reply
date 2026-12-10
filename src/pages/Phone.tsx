@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import confetti from 'canvas-confetti'
 import { Link } from 'react-router-dom'
 import TopNav from '../components/TopNav'
-import { supabase, supabaseReady } from '../lib/supabase'
 import { JOBS, STAGES, simulate, type SimResult } from '../lib/sim'
 import { ensureSession, fetchStats, runLine, saveRun, useRunFeed, type Stats } from '../lib/runs'
 import Blob from '../components/Blob'
@@ -52,7 +51,7 @@ function ghostSeed() {
 
 const REJECT_TEXT = 'Thanks, but we went with someone else.'
 
-export default function Phone({ framed = true }: { framed?: boolean }) {
+export default function Phone() {
   const [name, setName] = useState(() => localStorage.getItem('dtr_name') ?? '')
   const [draft, setDraft] = useState('')
   const [jobIdx, setJobIdx] = useState(() => Math.floor(Math.random() * JOBS.length))
@@ -187,7 +186,7 @@ export default function Phone({ framed = true }: { framed?: boolean }) {
 
   if (!name) {
     return (
-      <Shell framed={framed}>
+      <Shell>
         <Hero />
         <div className="mt-8 flex flex-col items-end" aria-hidden>
           <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-accent px-4 py-3 text-lg text-white">Hi! Any update on my application?</div>
@@ -218,8 +217,6 @@ export default function Phone({ framed = true }: { framed?: boolean }) {
           <div className="mt-5"><Big><span className="text-accent">24 days</span> saved</Big></div>
         </section>
         <Feed feed={feed} />
-        <TrackLink />
-        <RoomLink />
       </Shell>
     )
   }
@@ -253,9 +250,9 @@ export default function Phone({ framed = true }: { framed?: boolean }) {
   const outcomeNow = sim && finished ? (movedOnDay != null ? 'moved_on' : sim.user.outcome) : null
 
   return (
-    <Shell framed={framed}>
+    <Shell>
       {day >= 0 && (
-        <header className="sticky top-11 z-10 -mx-6 border-b border-line bg-paper/95 px-6 py-3 backdrop-blur">
+        <header className="sticky top-[49px] z-10 -mx-6 border-b border-line bg-paper/95 px-6 py-3 backdrop-blur">
           <div className="flex items-center gap-3">
             <Avatar label={job.company} tone="ink" />
             <div className="min-w-0 flex-1">
@@ -280,7 +277,6 @@ export default function Phone({ framed = true }: { framed?: boolean }) {
           <button onClick={() => { localStorage.removeItem('dtr_name'); setName('') }} className="mt-3 self-start font-mono text-xs text-muted underline">
             not {name}?
           </button>
-          <RoomLink />
         </>
       )}
 
@@ -351,14 +347,7 @@ export default function Phone({ framed = true }: { framed?: boolean }) {
   )
 }
 
-function Shell({ children, framed }: { children: React.ReactNode; framed: boolean }) {
-  if (!framed)
-    return (
-      <>
-        <TopNav />
-        <main className="mx-auto flex min-h-screen w-full max-w-md flex-col px-6 pb-10">{children}</main>
-      </>
-    )
+function Shell({ children }: { children: React.ReactNode }) {
   return (
     <>
     <TopNav />
@@ -381,12 +370,7 @@ function About() {
         <li><span className="font-mono text-accent">03</span> Replay the same luck with a coach that knows when to wait, follow up once, or move on.</li>
       </ol>
       <p className="mt-8 border-t border-line pt-4 font-mono text-xs text-muted">Built on Supabase: anonymous Auth, Postgres, a reply-time view, Realtime.</p>
-      <Link to="/play" className="mt-8 block rounded-[4px] bg-accent px-6 py-4 text-center text-lg font-semibold text-white">Try it full screen →</Link>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <Link to="/screen" className="rounded-[4px] bg-ink px-4 py-3 text-sm font-semibold text-white">Open the big-screen view →</Link>
-        <Link to="/room" className="rounded-[4px] border border-ink px-4 py-3 text-sm font-semibold">Live round</Link>
-        <Link to="/track" className="rounded-[4px] border border-ink px-4 py-3 text-sm font-semibold">Track a real application</Link>
-      </div>
+      <Link to="/track" className="mt-8 block rounded-[4px] bg-accent px-6 py-4 text-center text-lg font-semibold text-white">Track your real application →</Link>
     </aside>
   )
 }
@@ -470,12 +454,12 @@ function Result(p: {
         </>
       )}
       <p className="mt-4 text-[15px]">{ghosted}/{p.sim.candidates.length} never heard back.</p>
-      {p.outcome === 'moved_on' && <TrackLink />}
       {p.mode === 'without' && p.outcome === 'ghosted' && (
         <button onClick={p.onReplay} className="mt-6 w-full rounded-[4px] bg-accent py-4 text-lg font-medium text-white">
           Replay with the app
         </button>
       )}
+      <Link to="/track" className="mt-3 block w-full rounded-[4px] bg-ink py-4 text-center text-lg font-medium text-white">Track your real application →</Link>
       <button onClick={p.onAgain} className="mt-3 w-full rounded-[4px] border border-ink py-3">Apply to another job</button>
     </div>
   )
@@ -501,26 +485,5 @@ function Feed({ feed }: { feed: ReturnType<typeof useRunFeed> }) {
         ))}
       </ul>
     </section>
-  )
-}
-
-function RoomLink() {
-  const [open, setOpen] = useState(false)
-  useEffect(() => {
-    if (!supabaseReady) return
-    supabase.from('rounds').select('status').order('created_at', { ascending: false }).limit(1).maybeSingle()
-      .then(({ data }) => setOpen(data?.status === 'recruiting'))
-  }, [])
-  return (
-    <Link to="/room" className="mt-6 flex items-center gap-2 font-mono text-xs underline">
-      {open && <span className="h-2 w-2 rounded-full bg-accent" />}
-      {open ? 'A live round is open → Join' : 'Live round with the room →'}
-    </Link>
-  )
-}
-
-function TrackLink() {
-  return (
-    <Link to="/track" className="mt-4 block font-mono text-sm font-semibold underline">Track a real application →</Link>
   )
 }
