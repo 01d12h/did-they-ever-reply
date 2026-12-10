@@ -248,7 +248,7 @@ export default function Phone() {
 
   const lines: Line[] = []
   if (sim && day >= 0) {
-    lines.push({ kind: 'system', day: 0, text: `${name} and 23 others joined` })
+    lines.push({ kind: 'system', day: 0, text: `${name} and 23 others applied · 45 days in 30 seconds` })
     lines.push({ kind: 'me', day: 0, text: `Applied for ${job.title} 🙏` })
     lines.push(...groupLines(sim, Math.min(day, movedOnDay ?? 45)))
     for (const e of sim.events) {
@@ -290,9 +290,12 @@ export default function Phone() {
       {day < 0 && (
         <>
           <Hero />
-          <p className="mt-6 text-[15px]">
-            <b>{job.title}</b> · {job.company}. You + 23 others. 30 seconds.
-          </p>
+          <p className="mt-6 font-mono text-xs text-muted">How the practice round works</p>
+          <ol className="mt-2 space-y-1 text-[15px]">
+            <li><span className="font-mono text-accent">1</span> You apply to <b>{job.title}</b> at {job.company} with 23 others.</li>
+            <li><span className="font-mono text-accent">2</span> 45 days of hiring play in 30 seconds. Watch who hears back.</li>
+            <li><span className="font-mono text-accent">3</span> Replay it with a coach that says when to follow up or move on.</li>
+          </ol>
           <div className="mt-6"><FacePicker value={face} onChange={setFace} size={32} /></div>
           <button onClick={() => start('without', false)} className="mt-4 w-full rounded-[4px] bg-accent py-4 text-lg font-medium text-white">
             Send application
