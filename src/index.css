@@ -4,9 +4,9 @@
 @theme {
   --color-paper: #FAFAF7;
   --color-ink: #111111;
-  --color-muted: #9A9A94;
+  --color-muted: #6B6B66;
   --color-line: #E4E4DE;
-  --color-accent: #FF4D2E;
+  --color-accent: #D2361A;
   --font-display: "Inter Tight", system-ui, sans-serif;
   --font-sans: "Inter", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;

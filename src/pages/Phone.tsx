@@ -207,6 +207,7 @@ export default function Phone() {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Your first name"
+            aria-label="Your first name"
             className="min-w-0 flex-1 rounded-[4px] border border-ink bg-transparent px-3 py-3.5 text-base outline-none"
           />
           <button className="rounded-[4px] bg-accent px-5 py-3.5 font-medium text-white">Start</button>
