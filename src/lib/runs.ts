@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { supabase, supabaseReady } from './supabase'
-import { STAGES } from './sim'
 
 export type RunRow = {
   id: string
@@ -44,12 +43,11 @@ export async function fetchStats(company: string): Promise<{ stats: Stats | null
 }
 
 export function runLine(r: RunRow) {
-  const stage = STAGES[Math.min(r.stage_reached + 1, 5)].label.toLowerCase()
   switch (r.outcome) {
-    case 'offer': return `${r.nickname} got the offer · ${r.company}`
-    case 'rejected': return `${r.nickname} got a rejection after ${stage}`
-    case 'ghosted': return `${r.nickname} never heard back · waited ${r.end_day} days`
-    case 'moved_on': return `${r.nickname} moved on at Day ${r.end_day} · with the app`
+    case 'offer': return `${r.nickname} · got the offer`
+    case 'rejected': return `${r.nickname} · got a reply`
+    case 'ghosted': return `${r.nickname} · ghosted`
+    case 'moved_on': return `${r.nickname} · moved on Day ${r.end_day}`
   }
 }
 

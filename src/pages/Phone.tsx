@@ -77,7 +77,7 @@ export default function Phone() {
   const [saveError, setSaveError] = useState<string | null>(null)
   const [stats, setStats] = useState<Stats | null>(null)
   const [coachLines, setCoachLines] = useState<Line[]>([])
-  const feed = useRunFeed(6)
+  const feed = useRunFeed(3)
   const postingKey = normalizePostingKey('', job.company, job.title)
   const signals = useSignals(postingKey)
   const [mySignal, setMySignal] = useState<{ kind: SignalKind; day: number } | null>(null)
@@ -215,30 +215,20 @@ export default function Phone() {
           <button className="rounded-[4px] bg-accent px-5 py-3.5 font-medium text-white">Start</button>
         </form>
         <section className="mt-12 border-t border-ink pt-4" aria-hidden>
-          <div className="font-mono text-[11px] text-muted">1 · WITHOUT THE APP · same job, 24 applicants</div>
-          <div className="mt-4 space-y-3">
-            <Bubble line={{ kind: 'me', day: 0, text: 'Applied for Junior Vibe Coder 🙏' }} />
+          <div className="space-y-3">
             <Bubble line={{ kind: 'bot', day: 3, who: 'jay', text: 'anyone heard back?' }} />
             <Bubble line={{ kind: 'system', day: 9, text: '14 people left on read' }} />
             <Bubble line={{ kind: 'system', day: 11, text: 'Someone heard back · Day 11' }} />
-            <Bubble line={{ kind: 'bot', day: 27, who: 'mina', text: 'should we follow up??' }} />
-            <Bubble line={{ kind: 'system', day: 45, text: 'Position filled. Chat closed.' }} />
           </div>
           <div className="mt-5"><Big>45 days. Nothing.</Big></div>
         </section>
         <section className="mt-12 border-t border-ink pt-4" aria-hidden>
-          <div className="font-mono text-[11px] text-accent">2 · REPLAY WITH THE APP · same luck + coach</div>
-          <div className="mt-4 space-y-3">
-            <Bubble line={{ kind: 'coach', day: 7, text: 'Day 7 of silence is normal. Relax.' }} />
+          <div className="space-y-3">
             <Bubble line={{ kind: 'coach', day: 14, text: '2 weeks quiet. One follow-up is fair.' }} />
-            <Bubble line={{ kind: 'me', day: 14, text: 'Hi! Any update on my application?' }} />
-            <Bubble line={{ kind: 'coach', day: 21, text: "3 weeks quiet usually means no. Move on? I'll keep watching." }} />
+            <Bubble line={{ kind: 'coach', day: 21, text: "3 weeks quiet usually means no. Move on?" }} />
           </div>
           <div className="mt-5"><Big><span className="text-accent">24 days</span> back</Big></div>
-          <div className="mt-4 font-mono text-xs">
-            <div className="flex justify-between border-b border-line py-2"><span className="text-muted">WITHOUT</span><span>waited 45 days · 0 follow-ups</span></div>
-            <div className="flex justify-between border-b border-line py-2"><span className="text-accent">WITH</span><span>moved on Day 21 · 1 follow-up</span></div>
-          </div>
+          <p className="mt-2 font-mono text-xs text-muted">Without the app: 45 days of waiting.</p>
         </section>
         <Feed feed={feed} />
         <RoomLink />
@@ -474,7 +464,7 @@ function Big({ children }: { children: React.ReactNode }) {
 function Feed({ feed }: { feed: ReturnType<typeof useRunFeed> }) {
   return (
     <section className="mt-auto pt-12">
-      <div className="mb-2 font-mono text-[11px] text-muted">LIVE · everyone playing right now</div>
+      <div className="mb-2 font-mono text-[11px] text-muted">LIVE</div>
       {feed.offline && <p className="font-mono text-[11px] text-muted">Live feed warming up.</p>}
       {feed.error && <p className="font-mono text-[11px] text-accent">{feed.error}</p>}
       {!feed.offline && !feed.error && feed.rows.length === 0 && <p className="font-mono text-[11px] text-muted">No runs yet. Be the first.</p>}
