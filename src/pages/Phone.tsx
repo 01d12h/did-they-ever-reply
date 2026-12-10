@@ -302,6 +302,7 @@ export default function Phone() {
           <button onClick={() => { localStorage.removeItem('dtr_name'); setName('') }} className="mt-3 self-start font-mono text-xs text-muted underline">
             not {name}?
           </button>
+          <RoomLink />
         </>
       )}
 
