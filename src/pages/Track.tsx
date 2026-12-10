@@ -347,6 +347,7 @@ function TrackRoom({ job, onBack }: { job: Job; onBack: () => void }) {
     return history.filter((s) => (seen.has(s.id) ? false : (seen.add(s.id), true)))
   }, [history])
   const users = [...new Set(all.map((s) => s.user_id))]
+  const myLast = [...all].reverse().find((s) => s.user_id === me)
   const roomUrl = `${window.location.origin}/track?${new URLSearchParams({ c: job.company, t: job.title })}`
   const SAY: Record<SignalKind, string> = { heard_back: 'I heard back!', rejected: 'Got a rejection.', still_nothing: 'Still nothing.' }
 
@@ -380,8 +381,8 @@ function TrackRoom({ job, onBack }: { job: Job; onBack: () => void }) {
             ? <Bubble key={s.id} line={{ kind: 'me', day: s.day, text: `${SAY[s.kind]} Day ${s.day}` }} />
             : <Bubble key={s.id} line={{ kind: 'bot', day: s.day, who: `Applicant ${users.indexOf(s.user_id) + 1}`, text: `${SAY[s.kind]} Day ${s.day}` }} />,
         )}
-        <CoachLine day={n} text={`Day ${n}. ${c.text}`} />
-        {c.followUp && <button onClick={() => copy(followUpText(job), 'Follow-up copied')} className={`${btnSecondary} ml-10`}>Copy follow-up</button>}
+        <CoachLine day={n} text={myLast?.kind === 'heard_back' ? 'Nice. Reply within a day and keep this chat posted.' : myLast?.kind === 'rejected' ? 'Their loss. Add the next one.' : `Day ${n}. ${c.text}`} />
+        {!myLast?.kind.startsWith('heard') && myLast?.kind !== 'rejected' && c.followUp && <button onClick={() => copy(followUpText(job), 'Follow-up copied')} className={`${btnSecondary} ml-10`}>Copy follow-up</button>}
       </div>
 
       <div className="mt-6 grid grid-cols-3 gap-2">
